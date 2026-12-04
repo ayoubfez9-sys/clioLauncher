@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TinyTouch</string>
+    <string name="service_name">TinyTouch – enregistreur de macros</string>
+    <string name="service_desc">Affiche une petite barre flottante pour enregistrer vos appuis et glissés sur l\'écran, puis les rejouer automatiquement (comme TinyTask). Rien n\'est envoyé sur Internet.</string>
+</resources>
