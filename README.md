@@ -6,7 +6,7 @@ Jeu d'horreur de survie en vue subjective : vous êtes gardien de nuit dans la r
 
 ## Installer l'APK sur Android
 
-1. Ouvrez l'onglet **Releases** de ce dépôt sur votre téléphone (ou la page *latest*).
+1. Ouvrez l'onglet **Releases** du dépôt sur votre téléphone et prenez la dernière pré-version « Hors Antenne (APK) ».
 2. Téléchargez `HorsAntenne.apk`.
 3. Ouvrez le fichier ; si Android le demande, autorisez l'installation depuis cette source.
 
@@ -14,9 +14,9 @@ Au premier lancement, le bouton du menu affiche « Chargement des bandes… » l
 
 ## Comment l'APK est construit
 
-À chaque `push` sur `main`, le workflow GitHub Actions `.github/workflows/build-apk.yml` :
+Ce projet vit dans la branche `hors-antenne`, séparée du reste du dépôt. À chaque `push` sur cette branche, le workflow GitHub Actions `.github/workflows/build-apk.yml` :
 compile l'appli (Gradle + SDK Android), puis publie `HorsAntenne.apk` dans les Releases et dans les artefacts de l'onglet **Actions**.
-Vous pouvez aussi le relancer à la main : **Actions → Construire l'APK → Run workflow**.
+L'APK est publié en « pré-version » (sans devenir la version principale du dépôt).
 
 ## Structure
 

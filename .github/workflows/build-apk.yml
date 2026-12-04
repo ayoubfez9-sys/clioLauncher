@@ -2,8 +2,7 @@ name: Construire l'APK
 
 on:
   push:
-    branches: [main]
-  workflow_dispatch:
+    branches: [hors-antenne]
 
 permissions:
   contents: write
@@ -40,11 +39,13 @@ jobs:
       - name: Publier dans les Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
-          name: Hors Antenne — build ${{ github.run_number }}
+          tag_name: hors-antenne-build-${{ github.run_number }}
+          target_commitish: hors-antenne
+          name: Hors Antenne (APK) — build ${{ github.run_number }}
           body: |
             APK Android de Hors Antenne (animatroniques 3D activés).
             Téléchargez HorsAntenne.apk sur le téléphone, puis ouvrez-le pour l'installer
             (autorisez l'installation depuis cette source si Android le demande).
           files: HorsAntenne.apk
-          make_latest: true
+          prerelease: true
+          make_latest: false
