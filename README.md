@@ -3,7 +3,7 @@
 Un TinyTask pour Android : enregistre tes appuis et glissés sur l'écran, puis rejoue-les automatiquement dans n'importe quelle appli.
 
 ## Installer
-Télécharge `TinyTouch.apk` dans la [dernière version](../../releases/latest) et ouvre-le sur ton téléphone.
+Télécharge `TinyTouch.apk` dans la [release « tinytouch-apk »](https://github.com/ayoubfez9-sys/clioLauncher/releases/tag/tinytouch-apk) et ouvre-le sur ton téléphone.
 
 ## Utiliser
 1. Ouvre TinyTouch → **Activer TinyTouch** → active le service dans Accessibilité.

@@ -1,7 +1,7 @@
 name: Construire l'APK
 on:
   push:
-    branches: [main]
+    branches: [tinytouch]
   workflow_dispatch:
 permissions:
   contents: write
@@ -26,8 +26,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete apk --yes --cleanup-tag || true
-          gh release create apk TinyTouch.apk \
+          gh release delete tinytouch-apk --yes --cleanup-tag || true
+          gh release create tinytouch-apk TinyTouch.apk --target tinytouch \
             --title "TinyTouch - derniere version" \
             --notes "Compile automatiquement depuis le commit ${GITHUB_SHA::7}." \
-            --latest
+            --latest=false
