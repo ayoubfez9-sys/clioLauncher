@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Lumiroll</string>
+    <string name="title_activity_main">Lumiroll</string>
+    <string name="package_name">com.lumiroll.game</string>
+    <string name="custom_url_scheme">com.lumiroll.game</string>
+</resources>

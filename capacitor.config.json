@@ -1,0 +1,12 @@
+{
+  "appId": "com.lumiroll.game",
+  "appName": "Lumiroll",
+  "webDir": "www",
+  "backgroundColor": "#0d0b1f",
+  "android": { "allowMixedContent": false, "captureInput": true, "webContentsDebuggingEnabled": false },
+  "ios": { "contentInset": "never", "scrollEnabled": false, "backgroundColor": "#0d0b1f" },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#0d0b1f", "showSpinner": false },
+    "StatusBar": { "overlaysWebView": true, "style": "DARK" }
+  }
+}

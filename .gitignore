@@ -1,0 +1,8 @@
+node_modules/
+dist/
+test/*.png
+android/app/build/
+android/.gradle/
+android/build/
+ios/App/build/
+*.jks

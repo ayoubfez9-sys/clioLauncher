@@ -1,0 +1,103 @@
+// Moteur de rendu : WebGL, qualité adaptative (30/60 i/s, résolution, ombres, bloom), caméra.
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+
+export const QUALITY = {
+  low:    { level: 0, name: 'Basse',   ratio: 1.0, shadows: 0,    bloom: false, particles: 0.35, env: false, aa: false },
+  medium: { level: 1, name: 'Moyenne', ratio: 1.5, shadows: 512,  bloom: false, particles: 0.7,  env: true,  aa: true },
+  high:   { level: 2, name: 'Haute',   ratio: 2.0, shadows: 1024, bloom: true,  particles: 1.0,  env: true,  aa: true },
+};
+
+export class Renderer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
+    this.r.outputColorSpace = THREE.SRGBColorSpace;
+    this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.05;
+    this.r.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.1, 600);
+    const pm = new THREE.PMREMGenerator(this.r);
+    this.envMap = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
+    this.scale = 1; this.setQuality('medium');
+    this.resize();
+    window.addEventListener('resize', () => this.resize());
+  }
+
+  setQuality(name) {
+    this.qName = name; this.q = QUALITY[name];
+    this.r.shadowMap.enabled = !!this.q.shadows;
+    this.composer = null;
+    this.resize();
+  }
+
+  resize() {
+    const w = window.innerWidth, h = window.innerHeight;
+    const pr = Math.min(window.devicePixelRatio || 1, this.q.ratio) * this.scale;
+    this.r.setPixelRatio(pr); this.r.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    // en portrait, champ plus large pour garder la piste visible
+    this.camera.fov = w < h ? 75 : 58;
+    this.camera.updateProjectionMatrix();
+    if (this.composer) { this.composer.setPixelRatio(pr); this.composer.setSize(w, h); }
+  }
+
+  prepare(scene) {
+    scene.environment = this.q.env ? this.envMap : null;
+    scene.environmentIntensity = 0.35;
+    if (this.q.bloom) {
+      if (!this.composer) {
+        this.composer = new EffectComposer(this.r);
+        this.rp = new RenderPass(scene, this.camera); this.composer.addPass(this.rp);
+        this.bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth / 2, window.innerHeight / 2), 0.55, 0.5, 0.82);
+        this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
+        this.resize();
+      }
+      this.rp.scene = scene;
+    }
+  }
+
+  render(scene, bloomBoost = 0) {
+    if (this.q.bloom && this.composer) { this.bloom.strength = 0.5 + bloomBoost; this.composer.render(); }
+    else this.r.render(scene, this.camera);
+  }
+}
+
+// Caméra troisième personne : suit la balle, anticipe, s'incline, tremble, reste en place à la chute.
+export class CameraRig {
+  constructor(cam) { this.cam = cam; this.pos = new THREE.Vector3(); this.look = new THREE.Vector3(); this.shake = 0; this.roll = 0; this.init = false; this.frozenY = null; }
+  reset() { this.init = false; this.shake = 0; this.frozenY = null; }
+  hit(s = 0.5) { this.shake = Math.max(this.shake, s); }
+  update(ball, L, dt, mode = 'play', world) {
+    const z = ball.z, r = Math.max(0, Math.min(L.rows - 1, Math.floor(z)));
+    const ahead = Math.min(L.rows - 1, r + 8);
+    const trackX = L.off[ahead] * 0.6 + L.off[r] * 0.4;
+    const groundY = L.floorY(z), aheadY = L.floorY(z + 6);
+    const portrait = window.innerWidth < window.innerHeight;
+    const height = (world && world.night ? 3.3 : 3.1) + (portrait ? 1.3 : 0);
+    const back = portrait ? 6.4 : 5.4;
+    const by = mode === 'dead' && this.frozenY != null ? this.frozenY : Math.max(ball.y, groundY - 0.2);
+    if (mode === 'dead' && this.frozenY == null) this.frozenY = by;
+    const tx = ball.x * 0.72 + trackX * 0.28;
+    const ty = by * 0.65 + Math.max(groundY, aheadY) * 0.35 + height;
+    const tz = -z + back;
+    const k = this.init ? 1 - Math.exp(-dt * 9) : 1, ky = this.init ? 1 - Math.exp(-dt * 5) : 1;
+    this.pos.x += (tx - this.pos.x) * k; this.pos.y += (ty - this.pos.y) * ky; this.pos.z = tz;
+    const lx = ball.x * 0.85 + L.off[ahead] * 0.15, ly = (by + aheadY) * 0.5 + 0.2, lz = -z - 7;
+    if (!this.init) this.look.set(lx, ly, lz);
+    this.look.x += (lx - this.look.x) * k; this.look.y += (ly - this.look.y) * ky; this.look.z = lz;
+    this.init = true;
+    // inclinaison dans les virages et lors des déplacements
+    const lateral = (ball.x - this.pos.x);
+    const curve = (L.off[Math.min(L.rows - 1, r + 14)] - L.off[r]) * 0.025;
+    const targetRoll = -lateral * 0.035 - curve;
+    this.roll += (targetRoll - this.roll) * (1 - Math.exp(-dt * 4));
+    this.cam.position.copy(this.pos);
+    if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * 1.6); const s = this.shake * 0.25; this.cam.position.x += (Math.random() - 0.5) * s; this.cam.position.y += (Math.random() - 0.5) * s; }
+    this.cam.lookAt(this.look);
+    this.cam.rotateZ(this.roll);
+  }
+}

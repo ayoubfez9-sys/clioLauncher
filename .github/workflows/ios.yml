@@ -1,0 +1,46 @@
+# Compile le projet iOS sur macOS. Sans certificats : build de vérification non signé.
+# Avec les secrets Apple : archive .xcarchive + .ipa prête pour App Store Connect.
+name: iOS
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run build:levels && npm run build && npx cap sync ios
+      - name: Build non signé (vérification)
+        if: ${{ env.P12 == '' }}
+        env: { P12: "${{ secrets.IOS_CERT_P12_BASE64 }}" }
+        working-directory: ios/App
+        run: xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO archive -archivePath $RUNNER_TEMP/Lumiroll.xcarchive
+      - name: Certificats Apple
+        if: ${{ env.P12 != '' }}
+        env: { P12: "${{ secrets.IOS_CERT_P12_BASE64 }}" }
+        uses: apple-actions/import-codesign-certs@v3
+        with:
+          p12-file-base64: ${{ secrets.IOS_CERT_P12_BASE64 }}
+          p12-password: ${{ secrets.IOS_CERT_PASSWORD }}
+      - name: Profil de provisionnement
+        if: ${{ env.P12 != '' }}
+        env: { P12: "${{ secrets.IOS_CERT_P12_BASE64 }}", PROFILE: "${{ secrets.IOS_PROFILE_BASE64 }}" }
+        run: mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles && echo "$PROFILE" | base64 -d > ~/Library/MobileDevice/Provisioning\ Profiles/lumiroll.mobileprovision
+      - name: Archive signée + IPA
+        if: ${{ env.P12 != '' }}
+        env: { P12: "${{ secrets.IOS_CERT_P12_BASE64 }}" }
+        working-directory: ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' DEVELOPMENT_TEAM=${{ secrets.IOS_TEAM_ID }} CODE_SIGN_STYLE=Manual archive -archivePath $RUNNER_TEMP/Lumiroll.xcarchive
+          sed "s/TEAMID/${{ secrets.IOS_TEAM_ID }}/" ../../tools/ExportOptions.plist > $RUNNER_TEMP/ExportOptions.plist
+          xcodebuild -exportArchive -archivePath $RUNNER_TEMP/Lumiroll.xcarchive -exportOptionsPlist $RUNNER_TEMP/ExportOptions.plist -exportPath $RUNNER_TEMP/ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lumiroll-ios
+          path: |
+            ${{ runner.temp }}/Lumiroll.xcarchive
+            ${{ runner.temp }}/ipa/*.ipa

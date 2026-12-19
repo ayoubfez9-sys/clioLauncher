@@ -1,0 +1,12 @@
+import fs from 'fs';
+import * as esbuild from 'esbuild';
+const r = await esbuild.build({ entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'iife', target: ['es2020', 'safari15'], write: false, loader: { '.json': 'json' }, legalComments: 'none' });
+const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+const css = fs.readFileSync('src/ui/style.css', 'utf8');
+const html = fs.readFileSync('src/ui/index.html', 'utf8');
+const out = html.replace('/*CSS*/', () => css).replace('/*JS*/', () => js);
+fs.mkdirSync('dist', { recursive: true });
+fs.writeFileSync('dist/index.html', out.replace('<!--TESTDATA-->', ''));
+const paths = fs.readFileSync('test/paths.json', 'utf8');
+fs.writeFileSync('dist/test.html', out.replace('<!--TESTDATA-->', () => `<script>window.__TEST_PATHS=${paths}</script>`));
+console.log('dist/index.html', (fs.statSync('dist/index.html').size / 1024).toFixed(0), 'Ko');
