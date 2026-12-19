@@ -3,6 +3,8 @@ name: Android
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -31,3 +33,10 @@ jobs:
           path: |
             android/app/build/outputs/apk/debug/*.apk
             android/app/build/outputs/bundle/release/*.aab
+      - name: Lien de téléchargement direct (release « lumiroll-latest »)
+        if: github.ref == 'refs/heads/lumiroll'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk Lumiroll.apk
+          gh release delete lumiroll-latest --yes --cleanup-tag || true
+          gh release create lumiroll-latest Lumiroll.apk --target "$GITHUB_SHA" --title "Lumiroll – APK Android" --notes "Téléchargez Lumiroll.apk sur votre téléphone Android et installez-le (autorisez les sources inconnues). Version de test, mise à jour à chaque envoi sur la branche lumiroll."
