@@ -20,8 +20,8 @@ export class WorldView {
     scene.fog = new THREE.Fog(world.fog, world.fogNear * (q.level === 0 ? 0.8 : 1), world.fogFar * (q.level === 0 ? 0.75 : 1));
     this._sky(world);
     // lumières
-    this.hemi = new THREE.HemisphereLight(world.amb, world.tileSide, world.night ? 1.1 : 1.35); scene.add(this.hemi);
-    const sun = this.sun = new THREE.DirectionalLight(world.light, world.night ? 1.2 : 2.2);
+    this.hemi = new THREE.HemisphereLight(world.amb, world.tileSide, world.night ? 0.95 : 0.9); scene.add(this.hemi);
+    const sun = this.sun = new THREE.DirectionalLight(world.light, world.night ? 1.1 : 1.7);
     sun.position.set(5, 12, 4);
     if (q.shadows) {
       sun.castShadow = true; sun.shadow.mapSize.set(q.shadows, q.shadows);
@@ -275,7 +275,7 @@ export class WorldView {
     const beatPhase = ((t * L.bpm / 60) % 1 + 1) % 1;
     const pulse = Math.exp(-beatPhase * 7) * (this.mood >= 0.8 ? 1 : 0.3);
     this.pulse = pulse;
-    this.floorMat.emissiveIntensity = (w.night ? 0.05 : 0.03) + pulse * (0.06 + this.mood * 0.08);
+    this.floorMat.emissiveIntensity = (w.night ? 0.05 : 0.0) + pulse * (w.night ? 0.06 + this.mood * 0.06 : 0.03);
     this.jumpMat.emissiveIntensity = 0.6 + pulse;
     this.sky.material.uniforms.mood.value = this.mood / 3 + pulse * 0.3;
     this.sky.material.uniforms.time.value = t;
@@ -334,11 +334,11 @@ export class WorldView {
     const L = this.L, list = this.obsSorted;
     // retirer ceux qui sont sortis de la fenêtre
     for (const [o, v] of this.active) {
-      if (o.r + (o.len || 1) < rb - BEHIND || o.r > rb + AHEAD || this.destroyed && this.destroyed.has(o)) {
+      if (o.r + (o.len || 1) < rb - 1 || o.r > rb + AHEAD || this.destroyed && this.destroyed.has(o)) {
         this.obsF.release(v); this.active.delete(o);
       }
     }
-    while (this.obsLo < list.length && list[this.obsLo].r + (list[this.obsLo].len || 1) < rb - BEHIND) this.obsLo++;
+    while (this.obsLo < list.length && list[this.obsLo].r + (list[this.obsLo].len || 1) < rb - 1) this.obsLo++;
     for (let i = this.obsLo; i < list.length; i++) {
       const o = list[i]; if (o.r > rb + AHEAD) break;
       if (this.destroyed && this.destroyed.has(o)) continue;

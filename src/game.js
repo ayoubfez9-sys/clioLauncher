@@ -29,12 +29,13 @@ export class Game {
       if (this.state === 'ready') this._go();
       e.preventDefault();
     }, { passive: false });
-    el.addEventListener('pointermove', (e) => {
+    const moveEvt = 'onpointerrawupdate' in window ? 'pointerrawupdate' : 'pointermove';
+    el.addEventListener(moveEvt, (e) => {
       if (!this.pointer || e.pointerId !== this.pointer.id) return;
       const dx = e.clientX - this.pointer.x; this.pointer.x = e.clientX;
       if (this.state === 'play' && this.ball && this.ball.alive) {
         const sens = this.app.save.data.settings.sens;
-        this.ball.tx += dx * (9.5 / Math.max(320, window.innerWidth)) * sens;
+        this.ball.tx += dx * (7 / Math.max(300, window.innerWidth)) * sens;
       }
       e.preventDefault();
     }, { passive: false });
@@ -57,7 +58,8 @@ export class Game {
     this.fx = new FX(this.scene, app.renderer.q); this.view.fx = this.fx;
     const skin = SKINS.find((s) => s.id === app.save.data.skins.equipped) || SKINS[0];
     if (this.ballView) this.ballView.dispose();
-    this.ballView = new BallView(this.scene, skin, app.renderer.q);
+    this.ballView = new BallView(this.scene, skin, { ...app.renderer.q, world: this.world });
+    this.ballView.floorY = (z) => this.L.floorY(z);
     app.renderer.prepare(this.scene);
     this.useShield = shield;
     this.checkpoint = null; this.usedCrown = false;

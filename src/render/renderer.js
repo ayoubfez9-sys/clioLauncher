@@ -17,7 +17,7 @@ export class Renderer {
     this.canvas = canvas;
     this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
     this.r.outputColorSpace = THREE.SRGBColorSpace;
-    this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.05;
+    this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.toneMappingExposure = 0.82;
     this.r.shadowMap.type = THREE.PCFSoftShadowMap;
     this.camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.1, 600);
     const pm = new THREE.PMREMGenerator(this.r);
@@ -40,7 +40,7 @@ export class Renderer {
     this.r.setPixelRatio(pr); this.r.setSize(w, h, false);
     this.camera.aspect = w / h;
     // en portrait, champ plus large pour garder la piste visible
-    this.camera.fov = w < h ? 75 : 58;
+    this.camera.fov = w < h ? 66 : 58;
     this.camera.updateProjectionMatrix();
     if (this.composer) { this.composer.setPixelRatio(pr); this.composer.setSize(w, h); }
   }
@@ -52,7 +52,7 @@ export class Renderer {
       if (!this.composer) {
         this.composer = new EffectComposer(this.r);
         this.rp = new RenderPass(scene, this.camera); this.composer.addPass(this.rp);
-        this.bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth / 2, window.innerHeight / 2), 0.55, 0.5, 0.82);
+        this.bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth / 2, window.innerHeight / 2), 0.3, 0.4, 0.92);
         this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
         this.resize();
       }
@@ -61,7 +61,7 @@ export class Renderer {
   }
 
   render(scene, bloomBoost = 0) {
-    if (this.q.bloom && this.composer) { this.bloom.strength = 0.5 + bloomBoost; this.composer.render(); }
+    if (this.q.bloom && this.composer) { this.bloom.strength = 0.28 + bloomBoost * 0.5; this.composer.render(); }
     else this.r.render(scene, this.camera);
   }
 }
@@ -76,9 +76,12 @@ export class CameraRig {
     const ahead = Math.min(L.rows - 1, r + 8);
     const trackX = L.off[ahead] * 0.6 + L.off[r] * 0.4;
     const groundY = L.floorY(z), aheadY = L.floorY(z + 6);
-    const portrait = window.innerWidth < window.innerHeight;
-    const height = (world && world.night ? 3.3 : 3.1) + (portrait ? 1.3 : 0);
-    const back = portrait ? 6.4 : 5.4;
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const halfH = Math.atan(Math.tan(this.cam.fov * Math.PI / 360) * aspect);
+    const dist = Math.max(5.9, Math.min(11, 6.4 / (2 * Math.tan(halfH))));
+    const elev = aspect < 1 ? 0.62 : 0.55;
+    const height = dist * Math.sin(elev) + (world && world.night ? 0.15 : 0);
+    const back = dist * Math.cos(elev);
     const by = mode === 'dead' && this.frozenY != null ? this.frozenY : Math.max(ball.y, groundY - 0.2);
     if (mode === 'dead' && this.frozenY == null) this.frozenY = by;
     const tx = ball.x * 0.72 + trackX * 0.28;

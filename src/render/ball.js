@@ -4,7 +4,7 @@ import { BALL_R } from '../core/constants.js';
 import { GEO, ballTexture, glowTexture } from './assets.js';
 
 export const SKINS = [
-  { id: 'classic', name: 'Classique', price: 0, desc: 'La fidèle compagne', trail: 0xffffff },
+  { id: 'classic', name: 'Classique', price: 0, desc: 'La fidèle compagne', trail: 0xff5fa2, emissive: 0xff2f7d, ei: 0.25 },
   { id: 'glow', name: 'Lumineuse', price: 300, desc: 'Brille dans la nuit', trail: 0xfff2a0, emissive: 0xffe680, ei: 1.6, halo: 0xfff2a0 },
   { id: 'fire', name: 'Feu', price: 600, desc: 'Laisse des braises', trail: 0xff7a2a, emissive: 0xff5a10, ei: 1.3, halo: 0xff7a2a, emit: 0xff9a3a },
   { id: 'ice', name: 'Glace', price: 600, desc: 'Fraîcheur cristalline', trail: 0x9fe4ff, rough: 0.05, metal: 0.3, emissive: 0x3a8aff, ei: 0.35, emit: 0xdff6ff },
@@ -33,6 +33,12 @@ export class BallView {
     this.group.add(this.mesh);
     if (skin.glass) { const core = new THREE.Mesh(GEO.sphere, new THREE.MeshBasicMaterial({ color: 0x9ff4ff, toneMapped: false })); core.scale.setScalar(0.35); this.mesh.add(core); }
     if (skin.halo) { this.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: skin.halo, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.55 })); this.halo.scale.setScalar(1.6); this.group.add(this.halo); }
+    // contour pour toujours distinguer la balle du sol, et ombre de contact
+    const night = !!(quality.world && quality.world.night);
+    this.outline = new THREE.Mesh(GEO.sphere, new THREE.MeshBasicMaterial({ color: night ? 0xffffff : 0x120a2a, side: THREE.BackSide, toneMapped: false }));
+    this.outline.scale.setScalar(BALL_R * 1.13); this.group.add(this.outline);
+    this.blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false }));
+    this.blob.scale.setScalar(BALL_R * 3.2); scene.add(this.blob);
     this.shield = new THREE.Mesh(GEO.lowSphere, new THREE.MeshBasicMaterial({ color: 0x7fd0ff, transparent: true, opacity: 0.28, wireframe: true, toneMapped: false })); this.shield.scale.setScalar(0.5); this.shield.visible = false; this.group.add(this.shield);
     // traînée
     this.N = 26; this.hist = [];
@@ -57,6 +63,7 @@ export class BallView {
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-dz / BALL_R, 0, -dx / BALL_R));
     this.mesh.quaternion.premultiply(q);
     this.shield.visible = !!ball.shield; this.shield.rotation.y += dt * 2;
+    if (this.floorY) { const fy = this.floorY(ball.z), hgt = ball.y - fy; this.blob.visible = visible && hgt > -0.3 && hgt < 4; this.blob.position.set(ball.x, fy + 0.015, -ball.z); this.blob.material.opacity = 0.55 * Math.max(0, 1 - hgt / 4); }
     if (this.halo) this.halo.material.opacity = 0.45 + 0.15 * Math.sin(performance.now() / 150);
     // traînée
     this.hist.unshift([ball.x, ball.y + BALL_R, -ball.z]);
@@ -79,5 +86,5 @@ export class BallView {
   }
 
   resetTrail() { this.hist.length = 0; this.lx = this.lz = undefined; }
-  dispose() { this.scene.remove(this.group); this.scene.remove(this.trail); }
+  dispose() { this.scene.remove(this.group); this.scene.remove(this.trail); this.scene.remove(this.blob); }
 }

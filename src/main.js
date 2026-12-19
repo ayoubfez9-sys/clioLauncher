@@ -133,7 +133,7 @@ class App {
   _fullscreen() {
     const d = document.documentElement;
     if (Cap() || document.fullscreenElement || !d.requestFullscreen) return;
-    d.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {});
+    d.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait').catch(() => {})).catch(() => {});
   }
 
   // ------------------------------------------------------------ cycle de vie mobile
@@ -162,9 +162,9 @@ class App {
       });
     }
     if (P && P.StatusBar) P.StatusBar.hide().catch(() => {});
-    if (P && P.ScreenOrientation) P.ScreenOrientation.lock({ orientation: 'landscape' }).catch(() => {});
+    if (P && P.ScreenOrientation) P.ScreenOrientation.lock({ orientation: 'portrait' }).catch(() => {});
     if (P && P.SplashScreen) P.SplashScreen.hide().catch(() => {});
-    document.getElementById('rotate-go').addEventListener('click', () => document.body.classList.add('allow-portrait'));
+    document.getElementById('rotate-go').addEventListener('click', () => document.body.classList.add('allow-landscape'));
     // pas de zoom / défilement accidentels
     document.addEventListener('gesturestart', (e) => e.preventDefault());
     document.addEventListener('touchmove', (e) => { if (!e.target.closest('.scroller, input')) e.preventDefault(); }, { passive: false });

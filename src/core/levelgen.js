@@ -40,8 +40,11 @@ export function generateLevel(meta, { log = () => {} } = {}) {
   const L = new Level(meta);
   const beat = 60 / meta.bpm;
   const feats = world.features;
-  const nFeat = meta.index % 2 === 0 ? Math.max(4, Math.ceil(feats.length * 0.75)) : feats.length;
-  const available = feats.slice(0, nFeat);
+  // obstacles communs à tous les mondes (marteaux dès le début), enrichis avec la difficulté
+  const extras = ['hammers', 'sliders', 'blocks', 'holes'];
+  if (meta.d >= 0.1) extras.push('spinners', 'doors', 'poppers', 'crumble');
+  if (meta.d >= 0.35) extras.push('lasers', 'sweepers', 'boom', 'jump', 'spikes');
+  const available = [...new Set([...feats, ...extras])];
   const ri = (a, b) => a + Math.floor(R() * (b - a + 1));
   const pick = (arr) => arr[Math.floor(R() * arr.length)];
 
@@ -296,7 +299,7 @@ export function generateLevel(meta, { log = () => {} } = {}) {
     const chosen = [];
     while (chosen.length < Math.min(nf, pool.length)) { const f = pick(pool); if (!chosen.includes(f)) chosen.push(f); }
     if (R() < 0.2 && available.includes('walls') === false && kind !== 'precision' && !snake) chosen.push('walls');
-    const gapMin = Math.max(3, Math.round(8 - q * 5));
+    const gapMin = Math.max(3, Math.round(7 - q * 4.5));
     let r = a + 3;
     const end = a + n - 3;
     while (r < end) {
@@ -324,7 +327,7 @@ export function generateLevel(meta, { log = () => {} } = {}) {
       const kind = attempt >= 6 ? 'plain' : sec.kind;
       const s = base(n, kind, q);
       if (kind !== 'plain' && kind !== 'intro' && kind !== 'outro') {
-        const nf = { learn: 1, mix: 2, precision: 1, rush: 3, finale: 3 }[kind] || 1;
+        const nf = { learn: 2, mix: 3, precision: 2, rush: 4, finale: 4 }[kind] || 1;
         decorate(s, kind, q, nf);
       }
       if (sec.kind === 'outro') {

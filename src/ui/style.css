@@ -106,7 +106,7 @@ canvas#gl{position:fixed;inset:0;width:100vw;height:100vh;display:block}
 .hand{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 0 0 8px rgba(255,255,255,.25);animation:swipe 1.6s ease-in-out infinite}
 @keyframes swipe{0%,100%{transform:translateX(-60px)}50%{transform:translateX(60px)}}
 .toasts{position:absolute;left:50%;top:calc(76px + var(--st));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px}
-.toast{background:rgba(10,8,28,.7);border:1px solid var(--line);border-radius:999px;padding:6px 16px;font-weight:800;animation:pop .25s ease, fade .3s ease 1.4s reverse forwards}
+.toast{white-space:nowrap;background:rgba(10,8,28,.7);border:1px solid var(--line);border-radius:999px;padding:6px 16px;font-weight:800;animation:pop .25s ease, fade .3s ease 1.4s reverse forwards}
 .toast.warn{background:rgba(160,30,50,.85)}
 .countdown{position:fixed;inset:0;display:none;align-items:center;justify-content:center;font-size:120px;font-weight:900;z-index:6;pointer-events:none;text-shadow:0 8px 40px rgba(0,0,0,.5)}
 .countdown.on{display:flex;animation:pop .5s ease}
@@ -133,8 +133,24 @@ h1.win{font-size:38px;background:linear-gradient(135deg,#ffd34a,#ff4f9a);-webkit
 /* orientation */
 #rotate{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#0d0b1f;text-align:center;padding:30px}
 #rotate .phone{width:70px;height:120px;border:5px solid #fff;border-radius:16px;animation:rot 2s ease-in-out infinite}
-@keyframes rot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@keyframes rot{0%,30%{transform:rotate(-90deg)}60%,100%{transform:rotate(0)}}
 #rotate button{font:inherit;color:var(--mut);background:none;border:1px solid var(--line);border-radius:12px;padding:10px 16px}
-@media (orientation:portrait){body:not(.allow-portrait) #rotate{display:flex}
-  .menu-grid{flex-wrap:wrap;width:190px}.logo{top:14%}.world-levels{grid-template-columns:1fr}}
+@media (orientation:landscape) and (max-height:520px){body:not(.allow-landscape) #rotate{display:flex}}
+@media (orientation:portrait){
+  .menu{background:linear-gradient(180deg,rgba(8,6,24,.6),rgba(8,6,24,0) 40%,rgba(8,6,24,0) 60%,rgba(8,6,24,.65))}
+  .logo{left:0;right:0;top:calc(9% + var(--st));text-align:center;font-size:clamp(52px,17vw,84px)}
+  .menu-main{left:0;right:0;bottom:calc(128px + var(--sb));align-items:center}
+  .menu-main .btn.big{width:min(320px,80vw)}
+  .menu-sub{max-width:86vw;text-align:center}
+  .menu-grid{left:calc(10px + var(--sl));right:calc(10px + var(--sr));justify-content:space-between;gap:6px}
+  .btn.tile{flex:1;width:auto;min-width:0;height:74px;font-size:12px;padding:6px 2px}
+  .world-levels{grid-template-columns:1fr 1fr}.btn.lcard{min-height:112px;padding:10px}
+  .lc-name{font-size:15px}
+  .detail-stats{grid-template-columns:repeat(3,1fr)}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pbar{width:58vw}.hud-sub{gap:8px}.ppct{font-size:18px;min-width:48px}
+  .card{padding:18px}.card h1{font-size:24px}.bigpct{font-size:76px}
+  .row .btn.big{flex:1 1 auto}
+  .col{min-width:min(300px,82vw)}
+}
 @media (max-height:420px){.btn.tile{width:72px;height:66px}.menu-main .btn.big{min-height:56px;font-size:20px}.card{padding:14px 18px;gap:8px}.bigpct{font-size:64px}.stars.big .ico{width:48px;height:48px}.card h1{font-size:23px}.detail-stats{grid-template-columns:repeat(6,1fr)}}

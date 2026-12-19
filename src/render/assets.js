@@ -97,9 +97,9 @@ export function windowsTexture() {
 export function ballTexture(id) {
   return canvasTex('ball-' + id, 256, 128, (g, w, h) => {
     if (id === 'classic') {
-      g.fillStyle = '#f7f9ff'; g.fillRect(0, 0, w, h);
-      g.fillStyle = '#3c4b7a'; g.fillRect(0, h * 0.44, w, h * 0.12);
-      g.fillStyle = '#ff5fa2'; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(w * (i + 0.5) / 4, h * 0.22, 9, 0, 7); g.fill(); }
+      g.fillStyle = '#ff2f7d'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#ffffff'; g.fillRect(0, h * 0.42, w, h * 0.16);
+      g.fillStyle = '#1b1240'; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(w * (i + 0.5) / 4, h * 0.2, 10, 0, 7); g.fill(); g.beginPath(); g.arc(w * (i + 1) / 4, h * 0.8, 10, 0, 7); g.fill(); }
     } else if (id === 'glow') {
       const r = g.createLinearGradient(0, 0, 0, h); r.addColorStop(0, '#fffbe0'); r.addColorStop(0.5, '#ffe680'); r.addColorStop(1, '#fffbe0'); g.fillStyle = r; g.fillRect(0, 0, w, h);
     } else if (id === 'fire') {

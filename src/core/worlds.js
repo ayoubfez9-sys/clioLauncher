@@ -3,8 +3,8 @@
 export const WORLDS = [
   {
     id: 'prisma', name: 'Prisma', desc: 'Formes géométriques et structures futuristes',
-    sky: [0x7fd3ff, 0xffd6f0], fog: 0xbfe3ff, fogNear: 22, fogFar: 95,
-    tile: 0xf4f7ff, tileSide: 0x8aa0d8, tileAlt: 0xe3e9ff, accent: 0xff5fa2, accent2: 0x5fd0ff,
+    sky: [0x5fb2e8, 0xe9b6d6], fog: 0xa9cbe8, fogNear: 22, fogFar: 95,
+    tile: 0xb9c4ea, tileSide: 0x5c6fae, tileAlt: 0xa9b5e0, accent: 0xff5fa2, accent2: 0x5fd0ff,
     obstacle: 0xff5fa2, obstacle2: 0x7a6cff, light: 0xffffff, amb: 0xbcd6ff,
     particles: 'sparkle', decor: 'geometric', below: null,
     music: { style: 'pop', root: 60, scale: 'lydian' },
@@ -24,7 +24,7 @@ export const WORLDS = [
   {
     id: 'sylve', name: 'Sylve', desc: 'Forêt suspendue, mousse et lucioles',
     sky: [0x9fe0b0, 0xfff1c4], fog: 0xcfe8c0, fogNear: 18, fogFar: 85,
-    tile: 0xd9c49a, tileSide: 0x6b4f2e, tileAlt: 0xcbb486, accent: 0x7ccf4a, accent2: 0xffd35c,
+    tile: 0xb89c6a, tileSide: 0x5a3f22, tileAlt: 0xa88c5c, accent: 0x7ccf4a, accent2: 0xffd35c,
     obstacle: 0x8a5a33, obstacle2: 0xe2483d, light: 0xfff2d0, amb: 0x9fc890,
     particles: 'fireflies', decor: 'forest', below: null,
     music: { style: 'folk', root: 62, scale: 'dorian' },
@@ -34,7 +34,7 @@ export const WORLDS = [
   {
     id: 'dunes', name: 'Dunes d’Ocre', desc: 'Sable, roches et soleil brûlant',
     sky: [0xffb062, 0xffe9b8], fog: 0xf6d39a, fogNear: 20, fogFar: 92,
-    tile: 0xf2d29b, tileSide: 0xb07a43, tileAlt: 0xe9c588, accent: 0xe8643a, accent2: 0x3aa6c8,
+    tile: 0xd2ab6e, tileSide: 0x8a5a2e, tileAlt: 0xc49c60, accent: 0xe8643a, accent2: 0x3aa6c8,
     obstacle: 0xc8743a, obstacle2: 0x4f8f3a, light: 0xfff0c8, amb: 0xe6b27a,
     particles: 'sand', decor: 'desert', below: null,
     music: { style: 'desert', root: 64, scale: 'phrygianDom' },
@@ -43,8 +43,8 @@ export const WORLDS = [
   },
   {
     id: 'givre', name: 'Givre', desc: 'Glace, neige et cristaux',
-    sky: [0xcfefff, 0xffffff], fog: 0xe3f4ff, fogNear: 18, fogFar: 80,
-    tile: 0xeaf8ff, tileSide: 0x7fb6d8, tileAlt: 0xd5efff, accent: 0x52b8ff, accent2: 0xb48cff,
+    sky: [0x8ec9ef, 0xdff1fb], fog: 0xc6e2f2, fogNear: 18, fogFar: 80,
+    tile: 0xa9cde6, tileSide: 0x4f86ad, tileAlt: 0x98c0dc, accent: 0x52b8ff, accent2: 0xb48cff,
     obstacle: 0x7fd8ff, obstacle2: 0x3a7bd5, light: 0xffffff, amb: 0xb8dcff, glassy: true,
     particles: 'snow', decor: 'ice', below: null,
     music: { style: 'crystal', root: 61, scale: 'minorPenta' },
@@ -73,8 +73,8 @@ export const WORLDS = [
   },
   {
     id: 'nuees', name: 'Nuées', desc: 'Nuages et îles flottantes',
-    sky: [0x6fb8ff, 0xfff3fa], fog: 0xe6f1ff, fogNear: 20, fogFar: 95,
-    tile: 0xffffff, tileSide: 0xc9d8f0, tileAlt: 0xf1f6ff, accent: 0xffb14a, accent2: 0x7fd0ff,
+    sky: [0x4f9ae6, 0xd9e6f6], fog: 0xc4d8ef, fogNear: 20, fogFar: 95,
+    tile: 0xbccbe6, tileSide: 0x7f94bd, tileAlt: 0xadbde0, accent: 0xffb14a, accent2: 0x7fd0ff,
     obstacle: 0xffffff, obstacle2: 0xffb14a, light: 0xfff8ea, amb: 0xc7dcff,
     particles: 'feathers', decor: 'sky', below: 'clouds',
     music: { style: 'airy', root: 65, scale: 'majorPenta' },
