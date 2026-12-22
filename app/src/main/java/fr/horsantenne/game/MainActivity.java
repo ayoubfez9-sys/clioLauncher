@@ -2,9 +2,11 @@ package fr.horsantenne.game;
 
 import android.app.Activity;
 import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -25,6 +27,13 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_FULLSCREEN);
 
+        // Image jusque sous l'encoche de l'écran
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(lp);
+        }
+
         web = new WebView(this);
         web.setBackgroundColor(Color.BLACK);
         web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
@@ -38,7 +47,14 @@ public class MainActivity extends Activity {
         s.setLoadWithOverviewMode(true);
 
         web.setWebChromeClient(new WebChromeClient());
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            /** Si Android coupe l'affichage web (mémoire pleine), on relance le jeu au lieu de planter. */
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                recreate();
+                return true;
+            }
+        });
         setContentView(web);
         hideSystemBars();
 

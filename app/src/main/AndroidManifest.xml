@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Internet : uniquement pour la police rétro (le jeu fonctionne sans) -->
-    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Aucun accès à Internet : tout le jeu est dans l'appli. Vibration pour les sursauts. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-feature android:glEsVersion="0x00020000" android:required="true" />
 
     <application

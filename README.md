@@ -1,16 +1,18 @@
 # Hors Antenne — Studio 9
 
-Jeu d'horreur de survie en vue subjective : vous êtes gardien de nuit dans la régie d'une chaîne de télé fermée en 1996, de 00:00 à 06:00. Quatre animatroniques en 3D (Bobo, Mira, Ratacâble, Audimat) rôdent dans le studio.
+Jeu d'horreur de survie en vue subjective : vous êtes gardien de nuit dans la régie d'une chaîne de télé fermée en 1996, de minuit à 6 heures. Quatre animatroniques (Bobo, Mira, Ratacâble, Audimat) rôdent dans le studio, et quelqu'un d'autre siffle dans le couloir.
 
-![Bobo](icon-512.png)
+**El Silbón** (d'après la légende des Llanos) arrive dès la nuit 2. Son sifflement ment : fort, il est loin ; à peine audible, il est là. Mettez le masque, laissez-le compter ses trois os, et ne l'enlevez qu'après « trois ».
+
+![Hors Antenne](icon-512.png)
 
 ## Installer l'APK sur Android
 
 1. Ouvrez l'onglet **Releases** du dépôt sur votre téléphone et prenez la dernière pré-version « Hors Antenne (APK) ».
-2. Téléchargez `HorsAntenne.apk`.
-3. Ouvrez le fichier ; si Android le demande, autorisez l'installation depuis cette source.
+2. Téléchargez `HorsAntenne.apk` et ouvrez-le ; si Android le demande, autorisez l'installation depuis cette source.
+3. Si une version 3.x est déjà installée, désinstallez-la d'abord (sa signature était différente). À partir de la 4.0, les mises à jour s'installent par-dessus.
 
-Au premier lancement, le bouton du menu affiche « Chargement des bandes… » le temps que les animatroniques 3D soient calculés par le téléphone. Si la 3D fait planter l'appli, elle se désactive automatiquement au lancement suivant (les personnages 2D prennent le relais).
+Le jeu fonctionne sans connexion et ne demande aucun accès à Internet.
 
 ## Comment l'APK est construit
 
@@ -20,11 +22,11 @@ L'APK est publié en « pré-version » (sans devenir la version principale du d
 
 ## Structure
 
-- `app/src/main/assets/index.html` — le jeu complet (HTML/CSS/JS, WebGL, Web Audio), en un seul fichier.
+- `app/src/main/assets/index.html` — le jeu complet (images, voix et sons compris) en un seul fichier.
 - `app/src/main/java/.../MainActivity.java` — l'appli Android : un WebView plein écran, en paysage, écran toujours allumé.
-- `web/index.html` — la même version, à ouvrir dans un navigateur (3D en option dans le menu).
+- `sources/` — ce qui a servi à fabriquer le jeu : scènes et personnages Blender (Python), voix et bruitages (Python), moteur et interface (JavaScript, HTML).
 
 ## Commandes
 
-Tactile : boutons du pupitre. Bouton retour Android : pause.
-Clavier (navigateur) : Q/E lumières, A/D portes, G grille, Espace moniteur, 1–7 caméras, L leurre, P pause.
+Tactile : glisser pour tourner la tête, boutons sur les côtés, ou toucher directement les portes, la grille et l'écran. Bouton retour : pause.
+Clavier (navigateur) : Q/E lumières, A/D portes, G grille, F masque, Espace caméras, 1 à 7 caméras, L leurre, M raccrocher, P pause.

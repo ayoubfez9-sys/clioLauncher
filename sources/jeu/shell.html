@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Hors Antenne — Studio 9</title>
+<!--APP-->
+<style>
+/* VOICE   : une chaîne de télé fermée en 1996, qui émet encore
+   IDEA    : l'écran entier est la tête du gardien ; les commandes sont des boutons de régie posés sur les bords
+   PICTURE : rendus Blender plein écran, éclairés en direct
+   COLOUR  : noir chaud, ambre des boutons allumés, rouge ON AIR, vert phosphore réservé aux caméras
+   TYPE    : Anton (habillage de chaîne) et VT323 (incrustations magnétoscope) */
+@font-face{font-family:VT;src:url(data:font/woff2;base64,/*VT*/) format("woff2");font-display:block}
+@font-face{font-family:An;src:url(data:font/woff2;base64,/*AN*/) format("woff2");font-display:block}
+:root{color-scheme:dark;--ink:#ece6d6;--dim:#a39c8a;--amb:#f0b352;--red:#e23a2c;--pho:#9fe8a6;--pan:rgba(12,11,9,.72);--line:rgba(236,230,214,.20);
+  --sl:max(14px,env(safe-area-inset-left));--sr:max(14px,env(safe-area-inset-right));--st:max(12px,env(safe-area-inset-top));--sb:max(12px,env(safe-area-inset-bottom))}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#000;color:var(--ink);overflow:hidden;font:20px/1.25 VT,"Courier New",monospace;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+[hidden]{display:none!important}
+#stage{position:fixed;inset:0;background:#000}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:none}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--amb);outline-offset:3px}
+button:disabled{opacity:.4;cursor:default}
+/* ---- incrustations ---- */
+#hud{position:absolute;inset:0;pointer-events:none;text-shadow:0 1px 3px #000,0 0 14px rgba(0,0,0,.8)}
+#time{position:absolute;right:var(--sr);top:var(--st);text-align:right;line-height:.9}
+#clock{font-size:clamp(38px,7vh,60px);letter-spacing:.02em}#nightN{color:var(--dim);font-size:21px;margin-top:2px}
+#pw{position:absolute;left:calc(var(--sl) + 56px);top:var(--st);display:grid;grid-template-columns:auto auto;gap:4px 12px;align-items:center}
+#bat{--p:1;width:66px;height:24px;border:2px solid var(--ink);border-radius:3px;position:relative}
+#bat::before{content:"";position:absolute;inset:2px;width:calc((100% - 4px)*var(--p));background:var(--ink)}#bat::after{content:"";position:absolute;right:-6px;top:6px;width:4px;height:8px;background:var(--ink)}
+#pct{font-size:27px;line-height:1}.low #bat{border-color:var(--red)}.low #bat::before,.low #bat::after{background:var(--red)}.low #pct{color:var(--red)}
+#use{display:flex;gap:4px}#use i{width:11px;height:14px;background:rgba(236,230,214,.16)}#use i.on{background:#7fc27a}#use[data-l="3"] i.on{background:var(--amb)}#use[data-l="4"] i.on,#use[data-l="5"] i.on{background:var(--red)}
+#noise{--n:0;width:84px;height:6px;background:rgba(236,230,214,.16);position:relative}#noise::before{content:"";position:absolute;inset:0;width:calc(100%*var(--n));background:#8fcbe6}
+.lb{color:var(--dim);font-size:18px;line-height:1}
+#pauseBtn{position:absolute;left:var(--sl);top:var(--st);width:44px;height:44px;border-radius:50%;background:var(--pan);border:1px solid var(--line);display:none;place-items:center;z-index:3}.playing #pauseBtn{display:grid}#pauseBtn::before{content:"";width:12px;height:15px;border:solid var(--ink);border-width:0 4px}
+#sub{position:absolute;left:50%;bottom:calc(var(--sb) + 74px);transform:translateX(-50%);width:min(680px,72vw);text-align:center;font-size:clamp(20px,3.6vh,27px);line-height:1.15;color:#fff3cf;text-shadow:0 0 4px #000,0 2px 6px #000,0 0 18px #000;text-wrap:balance}
+#hang{position:absolute;left:50%;top:var(--st);transform:translateX(-50%);pointer-events:auto;background:var(--pan);border:1px solid var(--line);border-radius:22px;height:44px;padding:0 18px;font-size:19px}
+#red{position:absolute;left:0;right:0;top:36%;text-align:center;font:clamp(38px,11vh,96px)/1 An,Impact,sans-serif;color:var(--red);letter-spacing:.02em;text-shadow:0 0 30px rgba(226,58,44,.6),3px 0 0 rgba(0,190,255,.35)}
+#hourMsg{position:absolute;left:0;right:0;top:32%;text-align:center;font:clamp(64px,20vh,150px)/1 An,Impact,sans-serif;color:var(--ink);opacity:.92}
+/* ---- commandes de la régie ---- */
+.pad{position:absolute;bottom:var(--sb);display:flex;flex-direction:column;gap:10px;z-index:2}#padL{left:var(--sl)}#padR{right:var(--sr)}
+.k{position:relative;width:clamp(92px,13vw,124px);height:clamp(54px,12vh,70px);border-radius:10px;background:linear-gradient(#2c2923,#16140f);border:1px solid rgba(236,230,214,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 4px 0 #050403,0 8px 20px rgba(0,0,0,.5);font-size:21px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;transition:transform .05s}
+.k::before{content:"";width:30px;height:7px;border-radius:4px;background:#3a352b;box-shadow:inset 0 1px 2px #000}
+.k:active,.k.on{transform:translateY(3px);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 1px 0 #050403}
+.k.on{border-color:currentColor}.k.door.on{color:#ff8a78}.k.door.on::before{background:var(--red);box-shadow:0 0 14px var(--red)}.k.lamp.on{color:#ffe3a6}.k.lamp.on::before{background:#ffd27a;box-shadow:0 0 16px #ffc65a}.k.vent.on{color:#ff8a78}.k.vent.on::before{background:var(--red);box-shadow:0 0 14px var(--red)}
+#monBar{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:min(400px,38vw);height:calc(var(--sb) + 46px);padding-bottom:var(--sb);background:linear-gradient(rgba(12,11,9,.35),rgba(12,11,9,.85));border:1px solid var(--line);border-bottom:0;border-radius:14px 14px 0 0;font-size:24px;display:flex;align-items:center;justify-content:center;gap:12px;z-index:2}
+#monBar::before,#back::before{content:"";width:13px;height:13px;border:solid currentColor;border-width:3px 0 0 3px;transform:translateY(3px) rotate(45deg)}#back::before{transform:translateY(-3px) rotate(225deg)}
+#maskBtn{position:absolute;z-index:3;left:var(--sl);top:calc(var(--st) + 142px);height:52px;color:#e9c9a0}#maskBtn::before{background:#6b4a2a}#maskBtn.on{color:#ffe3a6}#maskBtn.on::before{background:var(--amb);box-shadow:0 0 14px var(--amb)}
+#maskBtn.safe{animation:sf .5s infinite alternate}@keyframes sf{to{background:#7a5316;border-color:#ffd27a}}
+.masked .pad,.masked #monBar{visibility:hidden}
+/* ---- caméras ---- */
+#cams{position:absolute;inset:0;pointer-events:none}#cams>*{pointer-events:auto}
+#camInfo{position:absolute;left:calc(var(--sl) + 2px);top:calc(var(--st) + 72px);pointer-events:none;text-shadow:0 1px 3px #000;font-size:26px;line-height:1.05}#rec{color:var(--red)}#rec::before{content:"";display:inline-block;width:13px;height:13px;border-radius:50%;background:var(--red);margin-right:8px}#recW{height:28px}
+#map{position:absolute;right:var(--sr);bottom:calc(var(--sb) + 4px);width:min(330px,42vw);aspect-ratio:1.36;max-height:62vh}
+#map svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}#map path{fill:rgba(8,12,8,.55);stroke:rgba(159,232,166,.55);stroke-width:1.5}#map .me{fill:rgba(240,179,82,.35);stroke:var(--amb)}#map text{fill:var(--amb);font:13px VT,monospace;text-anchor:middle}
+#map button{position:absolute;transform:translate(-50%,-50%);width:clamp(48px,15%,60px);height:44px;border-radius:6px;background:rgba(20,28,20,.88);border:1.5px solid var(--pho);color:var(--pho);font-size:20px;line-height:1}#map button.on{background:var(--pho);color:#081008;box-shadow:0 0 22px rgba(159,232,166,.55)}#map button.jam{border-color:var(--red);color:var(--red);background:rgba(40,8,6,.9)}
+#lure{position:absolute;left:var(--sl);bottom:calc(var(--sb) + 4px);width:min(230px,30vw);min-height:62px;border-radius:10px;background:rgba(14,24,30,.86);border:1.5px solid #8fcbe6;color:#c8ecff;font-size:23px;line-height:1;padding:8px 10px}#lure small{display:block;font-size:17px;color:#9fc4d4;margin-top:5px}
+#back{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:min(300px,26vw);height:calc(var(--sb) + 44px);padding-bottom:var(--sb);background:rgba(8,12,8,.78);border:1px solid rgba(159,232,166,.4);border-bottom:0;border-radius:14px 14px 0 0;color:var(--pho);font-size:22px;display:flex;align-items:center;justify-content:center;gap:12px}
+/* ---- écrans ---- */
+.sc{position:fixed;inset:0;z-index:10;overflow:auto;padding:max(20px,var(--st)) max(24px,var(--sr)) max(20px,var(--sb)) max(24px,var(--sl));display:flex}
+.sc>div{margin:auto 0;width:min(520px,100%)}.sc p{margin:8px 0;font-size:21px;line-height:1.3}
+h1,h2{font-family:An,Impact,sans-serif;font-weight:400;line-height:.92;text-transform:uppercase}
+#menu{background:linear-gradient(90deg,rgba(0,0,0,.72),rgba(0,0,0,.30) 46%,transparent 66%)}
+#menu h1{font-size:clamp(58px,17vh,124px);color:#f3ead6;text-shadow:4px 0 0 rgba(226,58,44,.75),-3px 0 0 rgba(40,170,255,.45)}#menu h1 span{display:block}
+.quiet{color:var(--dim)}
+#nights{display:flex;gap:7px;margin:14px 0 4px;flex-wrap:wrap}#nights button{position:relative;width:46px;height:46px;border:1.5px solid var(--line);border-radius:8px;background:rgba(0,0,0,.5);font-size:26px}#nights .wide{width:auto;padding:0 14px;font-size:21px}#nights .sel{border-color:var(--amb);color:var(--amb);background:rgba(240,179,82,.13)}#nights em{position:absolute;right:3px;top:1px;font-size:14px;font-style:normal;color:#7fc27a}
+.go{background:var(--red);color:#fff;font:28px/1 An,Impact,sans-serif;letter-spacing:.02em;min-height:56px;padding:10px 26px;border-radius:8px;box-shadow:0 5px 0 #6f130b}.go:active{transform:translateY(4px);box-shadow:0 1px 0 #6f130b}.go:disabled{background:#3a332c;box-shadow:0 5px 0 #15120e;opacity:1;color:var(--dim);font-size:22px}
+.alt{min-height:48px;padding:8px 18px;border:1.5px solid var(--line);border-radius:8px;background:rgba(0,0,0,.5);font-size:22px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:14px 0}
+label{display:flex;align-items:center;gap:10px;min-height:44px;font-size:20px;color:var(--dim)}input[type=checkbox]{width:22px;height:22px;accent-color:var(--amb)}input[type=range]{accent-color:var(--amb);height:30px;flex:1;touch-action:pan-x}
+#manual{background:rgba(6,5,4,.93)}#manual>div{width:min(860px,100%);margin:0 auto}#manual h2,#custom h2{font-size:46px;margin-bottom:12px}#manual h3{font-weight:400;font-size:27px;color:var(--amb);margin:20px 0 4px}
+.who{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:18px 30px;margin-top:8px}.who b{font:26px/1 An,Impact,sans-serif;display:block;margin-bottom:4px}.who p{margin:0;font-size:20px}
+#custom{background:rgba(6,5,4,.85)}#custom label{color:var(--ink);font-size:23px}#custom label span:first-child{width:118px}#custom label b{width:34px;text-align:right;font-weight:400;color:var(--amb)}
+#intro{background:#000;text-align:center;cursor:pointer}#intro>div{margin:auto}#intro h2{font-size:clamp(60px,20vh,130px)}#introT{max-width:30em;margin:16px auto 0!important;font-size:24px!important;color:#cfc6b2}
+#pause{background:rgba(0,0,0,.88)}#pause h2{font-size:64px}
+#over{background:linear-gradient(90deg,rgba(0,0,0,.86),rgba(0,0,0,.45) 55%,transparent)}#over h2{font-size:clamp(44px,12vh,86px);color:var(--red)}#overWho{font:34px/1 An,Impact,sans-serif!important;margin-top:12px!important}
+#win{background:linear-gradient(90deg,rgba(0,0,0,.80),rgba(0,0,0,.30) 60%,transparent)}#win h2{font-size:clamp(56px,15vh,110px)}
+#rot{display:none}
+@media (hover:none){.kb{display:none}}
+@media (max-height:470px){.sc p{font-size:19px;margin:5px 0}.row{margin:8px 0}#nights{margin:6px 0 2px}#menu h1{font-size:clamp(46px,15vh,66px)}#menu h1 span{display:inline}.go{min-height:48px;font-size:24px;padding:8px 20px}.alt{min-height:44px;font-size:20px}label{min-height:40px;font-size:18px}#camInfo{font-size:22px}#menu>div{width:min(600px,64vw)}#map{width:min(300px,38vw);max-height:66vh}#sub{bottom:calc(var(--sb) + 58px)}#monBar{height:calc(var(--sb) + 38px)}#back{height:calc(var(--sb) + 38px)}}
+@media (orientation:portrait) and (max-width:700px){
+  #cv{height:68dvh}#rot{display:block}
+  .pad{flex-direction:row;bottom:auto;top:calc(68dvh + 76px);width:calc(50% - 20px)}.pad .k{flex:1;width:auto;height:66px}#padR{justify-content:flex-end}#padV{position:absolute;top:calc(68dvh + 154px);left:var(--sl);right:var(--sr);bottom:auto!important}#padV .k{width:100%;height:54px;flex-direction:row}#maskBtn{top:calc(68dvh + 154px);left:calc(50% + 5px);right:var(--sr);width:auto;height:54px;flex-direction:row}.hasM #padV{right:calc(50% + 5px)}.cams #maskBtn{top:calc(var(--st) + 92px);left:auto;width:128px}.masked #maskBtn{left:var(--sl);top:calc(68dvh + 84px);height:72px}
+  #monBar{bottom:auto;top:calc(68dvh + 10px);width:calc(100% - 28px);height:54px;padding:0;border-bottom:1px solid var(--line);border-radius:10px}
+  #sub{bottom:calc(32dvh + 10px);width:92vw}#hang{top:calc(var(--st) + 92px)}#nights{gap:5px}#nights button{width:41px;height:44px}#nights .wide{padding:0 9px}.go{padding:10px 20px}#pw{left:calc(var(--sl) + 56px)}
+  #map{left:50%;right:auto;transform:translateX(-50%);bottom:auto;top:calc(68dvh - 96px);width:min(330px,88vw);max-height:none;aspect-ratio:1.5}#lure{bottom:calc(var(--sb) + 4px);width:calc(60% - 18px);min-height:54px}#back{left:auto;right:var(--sr);transform:none;width:calc(40% - 18px);height:54px;bottom:calc(var(--sb) + 4px);padding:0;border-bottom:1px solid rgba(159,232,166,.4);border-radius:10px;font-size:19px}
+  #menu,#over,#win{background:linear-gradient(transparent 0,rgba(0,0,0,.5) 34%,rgba(0,0,0,.94) 58%)}#menu>div,#over>div,#win>div{margin:auto 0 0}.sc{padding-inline:18px}#menu h1{font-size:19vw}
+}
+@media (min-aspect-ratio:1/1){#padV{right:var(--sr);bottom:auto!important;top:calc(var(--st) + 84px)}#padV .k{height:52px;width:clamp(92px,13vw,124px);flex-direction:column}}
+@media (prefers-reduced-motion:reduce){.k{transition:none}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv" aria-label="Vue du gardien dans la régie"></canvas>
+  <button id="pauseBtn" aria-label="Pause"></button>
+  <div id="hud" hidden>
+    <div id="pw"><div id="bat"></div><span id="pct">100 %</span><span class="lb">Conso</span><div id="use"><i></i><i></i><i></i><i></i><i></i></div><span class="lb">Bruit</span><div id="noise"></div></div>
+    <div id="time"><div id="clock">00:00</div><div id="nightN">NUIT 1</div></div>
+    <button id="hang" data-act="hang" hidden>Raccrocher</button>
+    <div id="red"></div><div id="hourMsg" hidden></div><div id="sub" role="status"></div>
+  </div>
+  <div id="office" hidden>
+    <div class="pad" id="padL"><button class="k lamp" data-act="lightL">Lumière</button><button class="k door" data-act="doorL">Porte</button></div>
+    <div class="pad" id="padR"><button class="k lamp" data-act="lightR">Lumière</button><button class="k door" data-act="doorR">Porte</button></div>
+    <div class="pad" id="padV"><button class="k vent" data-act="vent">Grille</button></div>
+    <button id="monBar" data-act="mon">Caméras</button>
+  </div>
+  <button id="maskBtn" class="k" data-act="mask" hidden>Masque</button>
+  <div id="cams" hidden>
+    <div id="camInfo"><div id="camName"></div><div id="recW"><span id="rec">REC</span></div></div>
+    <div id="map">
+      <svg viewBox="0 0 340 250" preserveAspectRatio="none" aria-hidden="true"><path d="M95 8h150v62H95z"/><path d="M14 40h70v74H14z"/><path d="M256 40h70v62h-70z"/><path d="M34 122h34v112H34z"/><path d="M262 110h34v124h-34z"/><path d="M110 82h120v34H110z"/><path d="M84 60h11M245 60h11M50 114v8M279 102v8"/><path class="me" d="M112 158h116v76H112z"/><path d="M68 196h44M228 196h34M170 116v42" stroke-dasharray="5 4"/><text x="170" y="203">VOUS</text></svg>
+      <button data-act="cam" data-v="1" style="left:50%;top:15%">1</button><button data-act="cam" data-v="2" style="left:14.4%;top:30%">2</button><button data-act="cam" data-v="3" style="left:15%;top:72%">3</button><button data-act="cam" data-v="4" style="left:85.6%;top:28%">4</button><button data-act="cam" data-v="5" style="left:82%;top:69%">5</button><button data-act="cam" data-v="6" style="left:38%;top:40%">6</button><button data-act="cam" data-v="7" style="left:62%;top:40%">7</button>
+    </div>
+    <button id="lure" data-act="lure">Leurre sonore<small id="lureL"></small></button>
+    <button id="back" data-act="mon">Baisser</button>
+  </div>
+</div>
+
+<section id="menu" class="sc"><div>
+  <h1><span>Hors</span> <span>Antenne</span></h1>
+  <p>Studio 9, novembre 1996. Tenez la régie de minuit à 6 heures. Les mascottes de l'émission ne dorment pas. Et dans le couloir, quelqu'un siffle.</p>
+  <div id="nights" role="group" aria-label="Choisir la nuit"></div><p class="quiet" id="nightD"></p>
+  <div class="row"><button class="go" id="startBtn" disabled>Rembobinage…</button><button class="alt" id="manBtn">Manuel</button></div>
+  <label><input type="checkbox" id="calm"> Flashs réduits</label><label><input type="checkbox" id="test"> Nuit courte (1 heure = 20 s)</label>
+  <label>Volume <input type="range" class="vol" min="0" max="100"></label>
+  <p class="quiet">Mettez un casque. Sursauts bruyants et lumières clignotantes. <span id="rot">Tournez le téléphone pour jouer en grand.</span></p><p id="noGL" hidden>Ce navigateur ne permet pas l'affichage WebGL. Essayez Chrome ou Firefox.</p>
+</div></section>
+
+<section id="manual" class="sc" hidden><div>
+  <h2>Manuel du gardien</h2>
+  <p>Une nuit dure cinq minutes. Restez en vie jusqu'à 6 heures. Tout consomme de la batterie : portes, lumières, grille, caméras. Plus vous allumez de choses en même temps, plus ça coûte cher.</p>
+  <div class="who">
+    <div><b>Bobo</b><p>L'ours. Plateau, coulisses, couloir ouest, puis votre porte de gauche. Il se fige quand une caméra le filme. À la porte, on l'entend respirer : <strong>fermez à gauche</strong> jusqu'à ce qu'il cogne et reparte.</p></div>
+    <div><b>Mira</b><p>La speakerine. Elle quitte la loge et vient par la droite. Elle fredonne quand elle approche. <strong>Éclairez à droite et tenez</strong> la lumière sur elle une seconde. La porte la retient aussi, mais elle griffe et vide la batterie.</p></div>
+    <div><b>Ratacâble</b><p>Dès la nuit 2. On le voit en caméra 6, puis il surgit de la grille en haut à droite. Quand ça gratte fort : <strong>fermez la grille</strong>, vous avez trois secondes.</p></div>
+    <div><b>El Silbón</b><p>Dès la nuit 2. Il siffle do, ré, mi, fa, sol, la, si, et son sifflement ment : <strong>fort, il est loin ; à peine audible, il est là</strong>. Mettez alors le masque. Il entre, pose son sac et compte trois os. N'enlevez le masque qu'après « trois ». Les portes ne l'arrêtent pas, et les autres le fuient.</p></div>
+    <div><b>Audimat</b><p>Dès la nuit 3. Le bruit l'attire, les portes ne l'arrêtent pas. Quand ON AIR s'allume, il est derrière la vitre : <strong>lancez le leurre</strong> sur la caméra 1, 2 ou 7.</p></div>
+  </div>
+  <h3>À savoir</h3>
+  <p>Ne fixez pas la même caméra trop longtemps : ils le sentent, puis l'image se brouille. À partir de la nuit 4, si un costume vide apparaît dans la régie, relevez vite l'écran. Le reste de ce que vous croyez voir ne peut pas vous tuer.</p>
+  <h3>Commandes</h3>
+  <p>Glissez le doigt pour tourner la tête. Vous pouvez aussi toucher les portes, la grille et l'écran dans la pièce. Les lumières se maintiennent appuyées.</p>
+  <p class="kb">Clavier : Q et E lumières, A et D portes, G grille, F masque, Espace caméras, 1 à 7 choisir, L leurre, M raccrocher, P pause.</p>
+  <div class="row"><button class="go back">Compris</button></div>
+</div></section>
+
+<section id="custom" class="sc" hidden><div>
+  <h2>Nuit perso</h2><p class="quiet">0 : absent. 20 : cauchemar.</p>
+  <label><span>Bobo</span><input type="range" min="0" max="20"><b>5</b></label><label><span>Mira</span><input type="range" min="0" max="20"><b>5</b></label><label><span>Ratacâble</span><input type="range" min="0" max="20"><b>5</b></label><label><span>Audimat</span><input type="range" min="0" max="20"><b>5</b></label><label><span>El Silbón</span><input type="range" min="0" max="20"><b>5</b></label>
+  <div class="row"><button class="go" id="custGo">Commencer</button><button class="alt back">Retour</button></div>
+</div></section>
+
+<section id="intro" class="sc" hidden><div><p class="quiet" id="introD"></p><h2 id="introN"></h2><p id="introT"></p></div></section>
+<section id="pause" class="sc" hidden><div><h2>Pause</h2><label>Volume <input type="range" class="vol" min="0" max="100"></label><div class="row"><button class="go" id="resume">Reprendre</button><button class="alt toMenu">Quitter la nuit</button></div></div></section>
+<section id="over" class="sc" hidden><div><p class="quiet" id="overAt"></p><h2>Il reste une place</h2><p id="overWho"></p><p id="overTip"></p><div class="row"><button class="go" id="retry">Réessayer</button><button class="alt toMenu">Menu</button></div></div></section>
+<section id="win" class="sc" hidden><div><h2 id="winTitle"></h2><p id="winTxt"></p><div class="row"><button class="go" id="nextBtn">Nuit suivante</button><button class="alt toMenu">Menu</button></div></div></section>
+
+<script type="application/json" id="assets">/*ASSETS*/</script>
+<script>
+{
+'use strict';
+/*ENGINE*/
+}
+</script>
+</body>
+</html>
