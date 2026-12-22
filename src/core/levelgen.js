@@ -36,13 +36,15 @@ function makePlan(meta, R) {
 // ------------------------------------------------------------------ générateur
 export function generateLevel(meta, { log = () => {} } = {}) {
   const world = WORLDS[meta.world];
-  const R = mulberry32(meta.seed);
+  const main = mulberry32(meta.seed); let R = main;
   const L = new Level(meta);
   const beat = 60 / meta.bpm;
   const feats = world.features;
   // obstacles communs à tous les mondes (marteaux dès le début), enrichis avec la difficulté
   const extras = ['hammers', 'sliders', 'blocks', 'holes'];
   if (meta.d >= 0.1) extras.push('spinners', 'doors', 'poppers', 'crumble');
+  if (meta.d >= 0.15) extras.push('topples');
+  if (meta.d >= 0.3) extras.push('boulders');
   if (meta.d >= 0.35) extras.push('lasers', 'sweepers', 'boom', 'jump', 'spikes');
   const available = [...new Set([...feats, ...extras])];
   const ri = (a, b) => a + Math.floor(R() * (b - a + 1));
@@ -216,7 +218,7 @@ export function generateLevel(meta, { log = () => {} } = {}) {
     hammers(r, q) {
       const [lo, hi] = band[r];
       const half = (hi - lo) / 2;
-      const per = (q > 0.65 && R() < 0.5 ? 2 : 4) * beat, run = q > 0.35 && R() < 0.5 ? ri(2, q > 0.7 ? 4 : 3) : 1, ph0 = beatPh();
+      const per = (q > 0.65 && R() < 0.5 ? 2 : 4) * beat, run = q > 0.2 && R() < 0.75 ? ri(2, 3) : 1, ph0 = beatPh();
       // couloir de marteaux : un toutes les 4 rangées (un temps), en alternance
       for (let k = 0; k < run; k++) { const rr = r + k * 4; if (rr >= L.rows - 3) break; const [l2, h2] = band[rr]; L.addObs({ k: 'hammer', r: rr, x: cx(rr, (l2 + h2) / 2), amp: Math.asin(Math.min(0.95, Math.max(1, (h2 - l2) / 2) / 2.9)) + 0.08, per, ph: ph0 + (k % 2) * Math.PI }); }
       return (run - 1) * 4 + 1;
@@ -296,29 +298,106 @@ export function generateLevel(meta, { log = () => {} } = {}) {
       L.addObs({ k: 'portal', r, x: cx(r, a), tx: cx(r, b) });
       return 5;
     },
+    crushers(r, q) { // herse de presses : des couloirs s'ouvrent pendant que les autres s'écrasent
+      const cols = bandCols(r); if (cols.length < 3) return 1;
+      const run = q > 0.5 ? ri(2, 3) : q > 0.3 ? 2 : 1;
+      for (let k = 0; k < run; k++) {
+        const rr = r + k * 4, cc = bandCols(rr); if (cc.length < 3) break;
+        const open = pick(cc), wide = q < 0.55 ? 1 : 0;
+        for (const c of cc) { const free = Math.abs(c - open) <= wide; if (free && R() < 0.4) continue; L.addObs({ k: 'crusher', r: rr, x: cx(rr, c), per: 2 * beat, ph: crushPh(rr, !free) }); }
+      }
+      return (run - 1) * 4 + 1;
+    },
+    boulders(r, q) {
+      const n = q > 0.6 ? 3 : 2; let last = -9;
+      for (let k = 0; k < n; k++) {
+        const rr = r + k * 3, cc = bandCols(rr); let c = pick(cc.length ? cc : [3]); if (c === last) c = pick(cc); last = c;
+        const x = cx(rr, c); let ok = true; // le couloir doit rester plein et droit devant le rocher
+        for (let j = 0; j < 6; j++) { const c2 = Math.round(x - L.off[Math.min(L.rows - 1, rr + j)] + HALF); if (!L.cells[Math.min(L.rows - 1, rr + j)] || L.cells[Math.min(L.rows - 1, rr + j)][c2] === T.EMPTY) ok = false; }
+        if (ok) L.addObs({ k: 'boulder', r: rr, x });
+        if (ok && q > 0.7 && R() < 0.5) { const c3 = c + (R() < 0.5 ? -2 : 2); if (cc.includes(c3)) L.addObs({ k: 'boulder', r: rr, x: cx(rr, c3) }); }
+      }
+      return n * 3 + 1;
+    },
+    topples(r, q) {
+      const n = q > 0.45 ? 3 : 2; let side = R() < 0.5 ? -1 : 1;
+      for (let k = 0; k < n; k++) {
+        const rr = r + k * 4, [lo, hi] = band[rr]; if (hi - lo < 2) return 1;
+        const cover = ri(Math.max(1, Math.floor((hi - lo) / 2)), hi - lo - (q > 0.55 ? 0 : 1));
+        const xe = side < 0 ? cx(rr, lo + cover - 1) + 0.46 : cx(rr, hi - cover + 1) - 0.46;
+        L.addObs({ k: 'topple', r: rr, side, xe, x: xe, lead: beatLead(rr, 0.62) }); side = -side;
+      }
+      return (n - 1) * 4 + 1;
+    },
+    doorrun(r, q) { const n = q > 0.5 ? 3 : 2; for (let k = 0; k < n; k++) F.doors(r + k * 4, q); return (n - 1) * 4 + 1; },
+    lasergrid(r, q) {
+      const n = q > 0.5 ? 4 : 3, p0 = pick([0, 0.5]);
+      for (let k = 0; k < n; k++) { const rr = r + k * 3, [lo, hi] = band[rr]; L.addObs({ k: 'laser', r: rr, x: cx(rr, (lo + hi) / 2), x0: cx(rr, lo), x1: cx(rr, hi), beats: 1, duty: 0.5, ph: (p0 + k * 0.25) % 1 }); }
+      return (n - 1) * 3 + 1;
+    },
   };
-  const SPAN_NEED = { jump: JUMP_ROWS + 2, movplat: 9, portals: 6, crumble: 4, rise: 4, bumpers: 5, walls: 3, holes: 2, lava: 2, spinners: 3, orbiters: 3 };
-  const featMap = { holes: 'holes', blocks: 'blocks', spikes: 'spikes', pillars: 'pillars', barrier: 'barrier', sliders: 'sliders', crumble: 'crumble', rise: 'rise', poppers: 'poppers', hammers: 'hammers', doors: 'doors', sweepers: 'sweepers', spinners: 'spinners', lasers: 'lasers', orbiters: 'orbiters', bumpers: 'bumpers', jump: 'jump', movplat: 'movplat', portals: 'portals', lava: 'lava', boom: 'boom' };
+  // phase d'une presse : fermée (sur le temps) ou grande ouverte quand la balle passe
+  const crushPh = (r, closed) => { const f = ((r + 0.5) / L.speed / (2 * beat)) % 1; return ((closed ? 0.12 : 0.72) - f + 2) % 1; };
+
+  // recopie une mesure (16 rangées) en miroir : c'est ce qui donne des passages « chorégraphiés »
+  function copyBar(src, dst, mirror) {
+    const m = mirror ? -1 : 1;
+    for (let i = 0; i < RPBAR; i++) {
+      if (band[src + i][0] !== band[dst + i][0] || band[src + i][1] !== band[dst + i][1]) return false;
+    }
+    for (const o of L.obs.filter((o) => o.r >= src && o.r < src + RPBAR && (o.k === 'movplat' || o.k === 'portal'))) {
+      const a = o.k === 'portal' ? -2 : 0, b = o.k === 'portal' ? 4 : o.len - 1, d = o.r - src + dst;
+      for (let k = a; k <= b; k++) L.off[d + k] = L.off[d + a];
+    }
+    for (let i = 0; i < RPBAR; i++) { const c = L.cells[src + i].slice(); L.cells[dst + i] = mirror ? c.reverse() : c; }
+    for (const o of L.obs.filter((o) => o.r >= src && o.r < src + RPBAR)) {
+      const r = o.r - src + dst, X = (x) => L.off[r] + m * (x - L.off[o.r]), n = { ...o, r };
+      for (const k of ['x', 'xe', 'gx', 'tx']) if (n[k] != null) n[k] = X(o[k]);
+      if (o.x0 != null) { const a = X(o.x0), b = X(o.x1); n.x0 = Math.min(a, b); n.x1 = Math.max(a, b); }
+      if (mirror) {
+        if (o.side) n.side = -o.side;
+        if (o.k === 'spinner') { n.w = -o.w; n.ph = -o.ph; }
+        if (o.k === 'orbiter') { n.w = -o.w; n.ph = Math.PI - o.ph; }
+        if (o.k === 'hammer' || o.k === 'slider' || o.k === 'movplat') n.ph = o.ph + Math.PI;
+      }
+      L.addObs(n);
+    }
+    return true;
+  }
+  const SPAN_NEED = { crushers: 9, boulders: 10, topples: 9, doorrun: 9, lasergrid: 10, hammers: 9, sliders: 9, poppers: 7, lasers: 7,  jump: JUMP_ROWS + 2, movplat: 9, portals: 6, crumble: 4, rise: 4, bumpers: 5, walls: 3, holes: 2, lava: 2, spinners: 3, orbiters: 3 };
+  const featMap = { crushers: 1, boulders: 1, topples: 1, doorrun: 1, lasergrid: 1, holes: 'holes', blocks: 'blocks', spikes: 'spikes', pillars: 'pillars', barrier: 'barrier', sliders: 'sliders', crumble: 'crumble', rise: 'rise', poppers: 'poppers', hammers: 'hammers', doors: 'doors', sweepers: 'sweepers', spinners: 'spinners', lasers: 'lasers', orbiters: 'orbiters', bumpers: 'bumpers', jump: 'jump', movplat: 'movplat', portals: 'portals', lava: 'lava', boom: 'boom' };
   const obstacleFeats = available.filter((f) => featMap[f]);
 
+  let showN = 0;
   function decorate(sec, kind, q, nf) {
     const { a, n, snake } = sec;
     let pool = obstacleFeats.slice();
-    if (snake) pool = pool.filter((f) => !['portals', 'movplat', 'walls', 'barrier', 'sliders', 'doors', 'sweepers', 'hammers', 'bumpers', 'rise'].includes(f));
+    if (snake) pool = pool.filter((f) => ['holes', 'spikes', 'blocks', 'poppers', 'boom', 'lava', 'crumble', 'lasers', 'spinners'].includes(f));
     if (!pool.length) pool = ['holes'];
     const chosen = [];
     while (chosen.length < Math.min(nf, pool.length)) { const f = pick(pool); if (!chosen.includes(f)) chosen.push(f); }
-    if (R() < 0.2 && available.includes('walls') === false && kind !== 'precision' && !snake) chosen.push('walls');
     const gapMin = Math.max(3, Math.round(7 - q * 4.5));
-    let r = a + 3;
-    const end = a + n - 3;
-    while (r < end) {
-      const f = pick(chosen);
-      const need = SPAN_NEED[f] || 1;
-      if (r + need > end) { r++; continue; }
-      if (r % 2) { r++; if (r + need > end) continue; }
-      const span = F[f](r, q);
-      r += span + gapMin + (R() < 0.3 ? ri(0, 2) : 0);
+    const fill = (r0, end, list) => {
+      let r = r0, k = Math.floor(R() * list.length);
+      while (r < end) {
+        const f = list[k++ % list.length], need = SPAN_NEED[f] || 1;
+        if (r + need > end) { if ((SPAN_NEED[f] || 1) <= 4 || list.every((x) => r + (SPAN_NEED[x] || 1) > end)) r++; if (k > 200) break; continue; }
+        if (r % 2) { r++; if (r + need > end) continue; }
+        r += F[f](r, q) + gapMin;
+      }
+    };
+    if (snake) { fill(a + 3, a + n - 3, chosen); return; }
+    // phrase musicale : A, A en miroir, A, puis B = grand moment propre au monde
+    const bars = Math.floor(n / RPBAR), sig = world.sig.filter((f) => F[f]);
+    const phrase = (b, list) => fill(a + b * RPBAR + (b === 0 ? 3 : 2), a + (b + 1) * RPBAR - (b === bars - 1 ? 3 : 1), list);
+    // le grand moment alterne : obstacle signature du monde, marteaux, seconde signature…
+    const show = [sig[0], 'hammers', sig[1] || sig[0], 'hammers', sig[2] || sig[0]];
+    let last = null;
+    for (let b = 0; b < bars; b++) {
+      const role = b % 4;
+      if (role === 0) { phrase(b, chosen); last = b; }
+      else if (role === 3 || b === bars - 1) phrase(b, [show[showN++ % show.length], ...chosen.slice(0, 1)]);
+      else if (!copyBar(a + last * RPBAR, a + b * RPBAR, role === 1)) phrase(b, chosen);
     }
   }
 
@@ -331,9 +410,10 @@ export function generateLevel(meta, { log = () => {} } = {}) {
     const n = sec.bars * RPBAR;
     const kindQ = { intro: 0, plain: 0, learn: 0.45, mix: 0.75, precision: 0.6, rush: 1, finale: 1, outro: 0 }[sec.kind];
     let ok = false;
+    const show0 = showN;
     const startRow = L.rows, saveG = { ...G }, saveBand = band.length;
     for (let attempt = 0; attempt < 7 && !ok; attempt++) {
-      L.truncate(startRow); band.length = saveBand; Object.assign(G, saveG);
+      showN = show0; L.truncate(startRow); band.length = saveBand; Object.assign(G, saveG);
       const q = Math.min(1, (0.3 + meta.d * 0.75) * kindQ * Math.pow(0.82, attempt));
       const kind = attempt >= 6 ? 'plain' : sec.kind;
       const s = base(n, kind, q);

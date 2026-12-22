@@ -1,6 +1,6 @@
 # Lumiroll
 
-Jeu mobile 3D (Android et iOS, paysage) : une balle roule automatiquement sur une piste flottante, au rythme d'une musique synchronisée. On glisse le doigt à gauche ou à droite pour éviter les obstacles.
+Jeu mobile 3D (Android et iOS, portrait) : une balle roule automatiquement sur une piste flottante, au rythme d'une musique synchronisée. On glisse le doigt à gauche ou à droite pour éviter les obstacles.
 
 Tout le contenu est original et produit par le code du jeu : niveaux, modèles 3D procéduraux, textures, musiques et effets sonores. Le jeu n'utilise aucun fichier externe et fonctionne hors ligne.
 
@@ -29,7 +29,7 @@ src/render/     Three.js : piste instanciée, pools d'obstacles, décors, partic
 src/ui/         interface DOM tactile + styles
 src/game.js     boucle de partie, entrées, collectes, points de reprise
 tools/          génération/vérification des niveaux, build, icône
-android/ ios/   projets natifs Capacitor (paysage, plein écran)
+android/ ios/   projets natifs Capacitor (portrait, plein écran)
 ```
 
 ### Créer ou modifier des niveaux
@@ -82,7 +82,12 @@ Envoyez le projet dans un dépôt GitHub. Les workflows de `.github/workflows/` 
 - **Android** (à chaque push) : l'APK de test et l'AAB, téléchargeables dans l'onglet *Actions*. Pour obtenir un AAB signé, ajoutez les secrets `LUMIROLL_KEYSTORE_BASE64`, `LUMIROLL_KEYSTORE_PASSWORD`, `LUMIROLL_KEY_ALIAS` et `LUMIROLL_KEY_PASSWORD`.
 - **iOS** (lancement manuel ou tag `v*`) : un build de vérification non signé sur macOS. Pour obtenir une archive signée et un .ipa pour l'App Store, ajoutez `IOS_CERT_P12_BASE64`, `IOS_CERT_PASSWORD`, `IOS_PROFILE_BASE64` et `IOS_TEAM_ID`. Il faut un compte Apple Developer.
 
+### Signature de l'APK de test
+
+`android/app/lumiroll-test.keystore` est une clé de test fixe et publique : elle permet d'installer chaque nouvelle version par-dessus la précédente. Ne l'utilisez jamais pour Google Play, créez votre propre clé (voir plus haut).
+
 ## Tests
 
 - `npm test` : génère, rejoue et vérifie les 20 niveaux (physique réelle, pas de temps variables, points de reprise).
-- `test/browser.py` : charge le jeu dans Chrome sans écran (format paysage tactile), prend des captures des menus et des niveaux, et fait jouer des niveaux entiers par un robot dans la vraie boucle de jeu.
+- `test/browser.py` : charge le jeu dans Chrome sans écran (format portrait tactile), prend des captures des menus et des niveaux, et fait jouer des niveaux entiers par un robot dans la vraie boucle de jeu.
+- `test/all.py` : un robot joue les 20 niveaux en entier et vérifie le glissé tactile. `test/perf.py` : triangles, appels de dessin et temps de calcul. `test/thumbs.py` : regénère les vignettes des niveaux.

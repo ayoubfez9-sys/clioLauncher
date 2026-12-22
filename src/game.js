@@ -128,8 +128,9 @@ export class Game {
     this._lastShowZ = z;
     b.z = z; b.t = z / L.speed; b.x = 0; b.y = L.floorY(z);
     const a = this.showT * 0.12;
-    cam.position.set(Math.sin(a) * 7.5, L.floorY(z) + 3.6 + Math.sin(a * 0.7), -z + Math.cos(a) * 5 + 2);
-    cam.lookAt(0, L.floorY(z) + 0.4, -z - 6);
+    const cy = this._cy = this._cy == null ? L.floorY(z) : this._cy + (L.floorY(z) - this._cy) * Math.min(1, dt * 3);
+    cam.position.set(Math.sin(a * 2) * 2.4, cy + 3.7, -z + 7.2);
+    cam.lookAt(Math.sin(a * 2) * 0.5, cy + 1.5, -z - 7);
     this.ballView.update(b, dt, this.fx, true);
     this.view.update(t, b, dt, z);
     this.fx.update(dt);
@@ -214,11 +215,11 @@ export class Game {
         const y = L.floorY(it.z) + it.y;
         switch (it.k) {
           case 'diamond': this.runStats.diamonds++; app.audio.sfxPlay('diamond'); this.fx.burst(it.x, y, -it.z, 0x7ff0ff, 8, 2.2, 0.5); break;
-          case 'star': { const i = L.items.filter((x) => x.k === 'star').indexOf(it); this.runStats.stars[i] = 1; app.audio.sfxPlay('star'); this.fx.burst(it.x, y, -it.z, 0xffd34a, 26, 3.5); app.haptics.tap(); app.ui.hud.toast('★ Étoile !'); break; }
+          case 'star': { const i = L.items.filter((x) => x.k === 'star').indexOf(it); this.runStats.stars[i] = 1; app.audio.sfxPlay('star'); this.fx.burst(it.x, y, -it.z, 0xffd34a, 26, 3.5); app.haptics.tap(); app.ui.hud.pop('stars'); break; }
           case 'crown': {
             app.audio.sfxPlay('crown'); this.fx.burst(it.x, y, -it.z, 0xffd34a, 30, 4); app.haptics.tap();
             this.checkpoint = { row: it.r, x: it.x, got: [...this.got], shield: b.shield, diamonds: this.runStats.diamonds, stars: [...this.runStats.stars] };
-            app.ui.hud.toast('Couronne : point de reprise'); break;
+            app.ui.hud.pop('crowns'); break;
           }
           case 'magnet': b.magnetUntil = b.t + 7; app.audio.sfxPlay('bonus'); app.ui.hud.toast('Aimant à diamants !'); this.fx.burst(it.x, y, -it.z, 0xff3b4a, 20, 3); break;
           case 'shield': b.shield = true; app.audio.sfxPlay('bonus'); app.ui.hud.toast('Bouclier !'); this.fx.burst(it.x, y, -it.z, 0x7fd0ff, 20, 3); break;

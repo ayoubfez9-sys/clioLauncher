@@ -92,7 +92,7 @@ export class UI {
 
     // --------------------------------------------- balles
     const b = this._screen('balls');
-    b.append(this.topbar('Collection de balles'), h('div', { class: 'scroller grid', id: 'ball-list' }));
+    b.append(this.topbar('Balles'), h('div', { class: 'scroller grid', id: 'ball-list' }));
 
     // --------------------------------------------- boutique
     const sh = this._screen('shop');
@@ -151,7 +151,8 @@ export class UI {
       LEVEL_META.filter((m) => m.world === wi).forEach((meta) => {
         const L = S.level(meta.id);
         const stars = (L.stars || [0, 0, 0]).map((s) => STAR(s)).join('');
-        const card = this.btn(`
+        const th = (window.__THUMBS || [])[meta.index];
+        const card = this.btn(`${th ? `<div class="lc-img" style="background-image:url(${th})"></div>` : ''}
           <div class="lc-num">${meta.index + 1}</div>
           <div class="lc-name">${meta.name}</div>
           <div class="lc-tier t${meta.tier}">${TIERS[meta.tier]}</div>
@@ -172,6 +173,8 @@ export class UI {
     const nDia = data.items.filter((x) => x.k === 'diamond').length;
     const dur = Math.round(data.finishRow / (meta.bpm * 4 / 60));
     const shieldOn = { v: false };
+    const th = (window.__THUMBS || [])[i];
+    if (th) card.append(h('div', { class: 'detail-img', style: `background-image:url(${th})` }));
     card.append(
       h('div', { class: 'detail-head' }, h('div', { class: 'lc-num big' }, String(i + 1)), h('div', {}, h('h1', {}, meta.name), h('div', { class: 'sub' }, `Monde ${meta.world + 1} · ${w.name} · `, h('span', { class: 'lc-tier t' + meta.tier }, TIERS[meta.tier])))),
       h('div', { class: 'detail-stats', html: `
@@ -294,8 +297,8 @@ export class UI {
       slider('Effets sonores', 'sfx', 0, 1, 0.05, pct),
       slider('Sensibilité du glissé', 'sens', 0.5, 1.8, 0.05, (v) => v.toFixed(2) + '×'),
       seg('Vibrations', 'vibe', [[true, 'Oui'], [false, 'Non']]),
-      seg('Qualité graphique', 'quality', [['auto', 'Auto'], ['low', 'Basse'], ['medium', 'Moyenne'], ['high', 'Haute']]),
-      seg('Images par seconde', 'fps', [[60, '60'], [30, '30 (économie)']]),
+      seg('Qualité graphique', 'quality', [['auto', 'Auto'], ['low', 'Basse'], ['medium', 'Moyenne'], ['high', 'Haute'], ['ultra', 'Ultra']]),
+      seg('Images par seconde', 'fps', [[60, 'Max (60-120)'], [30, '30 (économie)']]),
       h('div', { class: 'setrow info' }, h('span', {}, 'Qualité actuelle'), h('b', {}, this.app.renderer.q.name + (st.quality === 'auto' ? ' (auto)' : ''))),
       h('div', { class: 'setrow' }, h('span', {}, 'Progression'), this.btn('Réinitialiser', 'danger', () => this.confirm('Effacer toute la progression ? Cette action est définitive.', () => { S.reset(); this.app.applySettings(true); this.show('menu'); }))),
       h('div', { class: 'credits' }, 'Lumiroll · jeu, niveaux, graphismes, musiques et sons originaux générés par le code du jeu.'),
@@ -400,6 +403,7 @@ class HUD {
     this.hint.querySelector('small').textContent = game.checkpoint ? 'Reprise à la couronne · touchez pour repartir' : `${game.meta.name} · touchez l’écran pour démarrer`;
     this.progress(game.progress(), game.runStats, game.checkpoint);
   }
+  pop(n) { const e = this[n]; e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); }
   playing() { this.hint.classList.remove('on'); }
   progress(p, rs, cp) {
     if (p !== this._p) { this._p = p; this.bar.querySelector('i').style.width = p + '%'; this.pct.textContent = p + '%'; }

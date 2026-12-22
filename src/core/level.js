@@ -129,6 +129,31 @@ export const OBSTACLES = {
     pos(o, t) { const a = o.w * t + o.ph; return [o.x + Math.cos(a) * o.rad, o.r + 0.5 + Math.sin(a) * o.rad]; },
     shapes(o, t, L) { const [px, pz] = this.pos(o, t), y = L.hgt[o.r]; return [cyl(px, pz, 0.36, y, y + 0.8)]; },
   },
+  crusher: { // presse géante : s'abat pile sur le temps, remonte ensuite
+    lethal: true, reach: (o) => [o.r, o.r],
+    height(o, t) { // hauteur du dessous de la presse
+      const f = ((t / o.per + o.ph) % 1 + 1) % 1, U = 2.7;
+      if (f < 0.3) return 0;
+      if (f < 0.55) return U * ease((f - 0.3) / 0.25);
+      if (f < 0.9) return U;
+      const u = (f - 0.9) / 0.1; return U * (1 - u * u);
+    },
+    shapes(o, t, L) { const y = L.hgt[o.r] + this.height(o, t); return [box(o.x, y + 1.1, o.r + 0.5, 0.43, 1.1, 0.43)]; },
+  },
+  boulder: { // rocher qui déboule vers la balle dans un couloir
+    lethal: true, reach: (o) => [o.r - 2, o.r + 2],
+    zpos(o, t, L) { return o.r + 0.5 + ((o.r + 0.5) / L.speed - t) * L.speed * 0.55; },
+    shapes(o, t, L) { const z = this.zpos(o, t, L); return [cyl(o.x, z, 0.42, L.hgt[o.r], L.hgt[o.r] + 0.95)]; },
+  },
+  topple: { // mât qui bascule en travers de la piste et s'écrase sur un temps
+    lethal: true, reach: (o) => [o.r, o.r],
+    fall(o, t, L) { const tr = (o.r + 0.5) / L.speed, u = clamp((t - (tr - o.lead)) / 0.3, 0, 1); return u * u; },
+    shapes(o, t, L) {
+      if (this.fall(o, t, L) < 0.8) return [];
+      const y = L.hgt[o.r], far = L.off[o.r] + o.side * (HALF + 1.4), a = Math.min(o.xe, far), b = Math.max(o.xe, far);
+      return [box((a + b) / 2, y + 0.3, o.r + 0.5, (b - a) / 2, 0.3, 0.26)];
+    },
+  },
   bumper: { // coussin rebondissant : non mortel, repousse la balle d'une colonne
     lethal: false, bounce: true, reach: (o) => [o.r, o.r],
     shapes(o, t, L) { const y = L.hgt[o.r]; return [box(o.x, y + 0.35, o.r + 0.5, 0.34, 0.35, 0.4)]; },

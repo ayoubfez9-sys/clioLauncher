@@ -64,8 +64,8 @@ class App {
   }
   _guessQuality() {
     const dpr = window.devicePixelRatio || 1, mem = navigator.deviceMemory || 4, cores = navigator.hardwareConcurrency || 4;
-    if (mem <= 2 || cores <= 4) return 'low';
-    if (mem >= 6 && cores >= 8 && dpr >= 2) return 'high';
+    if (mem <= 2) return 'low';
+    if (mem >= 4 && cores >= 6 && dpr >= 2) return 'high';
     return 'medium';
   }
   _rebuild() {
@@ -173,7 +173,7 @@ class App {
   // ------------------------------------------------------------ boucle principale
   loop(now) {
     requestAnimationFrame((t) => this.loop(t));
-    const minDt = 1 / this.fpsCap - 0.002;
+    const minDt = this.fpsCap === 30 ? 1 / 30 - 0.004 : 0; // sinon : cadence native de l'écran (60, 90, 120 Hz)
     let dt = (now - this.last) / 1000;
     if (dt < minDt) return;
     this.last = now; dt = Math.min(dt, 0.1);
@@ -189,10 +189,10 @@ class App {
     this.fpsAcc.push(dt);
     if (this.fpsAcc.length < 120) return;
     const avg = this.fpsAcc.reduce((a, b) => a + b, 0) / this.fpsAcc.length; this.fpsAcc.length = 0;
-    const target = 1 / this.fpsCap;
+    const target = this.fpsCap === 30 ? 1 / 30 : 1 / 58;
     const R = this.renderer;
     if (avg > target * 1.25) {
-      if (R.scale > 0.75) { R.scale = Math.max(0.7, R.scale - 0.15); R.resize(); }
+      if (R.scale > 0.65) { R.scale = Math.max(0.6, R.scale - 0.15); R.resize(); }
       else if (R.qName === 'high') { this.autoQ = 'medium'; R.setQuality('medium'); R.prepare(this.game.scene); }
       else if (R.qName === 'medium') { this.autoQ = 'low'; R.setQuality('low'); R.prepare(this.game.scene); }
     } else if (avg < target * 1.04 && R.scale < 1) { R.scale = Math.min(1, R.scale + 0.1); R.resize(); }

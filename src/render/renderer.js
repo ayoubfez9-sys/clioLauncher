@@ -9,7 +9,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 export const QUALITY = {
   low:    { level: 0, name: 'Basse',   ratio: 1.0, shadows: 0,    bloom: false, particles: 0.35, env: false, aa: false },
   medium: { level: 1, name: 'Moyenne', ratio: 1.5, shadows: 512,  bloom: false, particles: 0.7,  env: true,  aa: true },
-  high:   { level: 2, name: 'Haute',   ratio: 2.0, shadows: 1024, bloom: true,  particles: 1.0,  env: true,  aa: true },
+  high:   { level: 2, name: 'Haute',   ratio: 2.0, shadows: 1024, bloom: false, particles: 1.0,  env: true,  aa: true },
+  ultra:  { level: 2, name: 'Ultra',   ratio: 2.0, shadows: 2048, bloom: true,  particles: 1.0,  env: true,  aa: true },
 };
 
 export class Renderer {
@@ -17,7 +18,7 @@ export class Renderer {
     this.canvas = canvas;
     this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
     this.r.outputColorSpace = THREE.SRGBColorSpace;
-    this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.toneMappingExposure = 0.82;
+    this.r.toneMapping = THREE.NoToneMapping;
     this.r.shadowMap.type = THREE.PCFSoftShadowMap;
     this.camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.1, 600);
     const pm = new THREE.PMREMGenerator(this.r);
@@ -51,9 +52,9 @@ export class Renderer {
     scene.environmentIntensity = 0.35;
     if (this.q.bloom) {
       if (!this.composer) {
-        this.composer = new EffectComposer(this.r);
+        this.composer = new EffectComposer(this.r, new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, { type: THREE.HalfFloatType, samples: 4 }));
         this.rp = new RenderPass(scene, this.camera); this.composer.addPass(this.rp);
-        this.bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth / 2, window.innerHeight / 2), 0.3, 0.4, 0.92);
+        this.bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth / 2, window.innerHeight / 2), 0.22, 0.5, 0.9);
         this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
         this.resize();
       }
@@ -62,7 +63,7 @@ export class Renderer {
   }
 
   render(scene, bloomBoost = 0) {
-    if (this.q.bloom && this.composer) { this.bloom.strength = 0.28 + bloomBoost * 0.5; this.composer.render(); }
+    if (this.q.bloom && this.composer) { this.bloom.strength = 0.2 + bloomBoost * 0.4; this.composer.render(); }
     else this.r.render(scene, this.camera);
   }
 }

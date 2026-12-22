@@ -66,12 +66,20 @@ export class AudioEngine {
   get latency() { const c = this.ctx; return c ? (c.outputLatency || 0) + (c.baseLatency || 0) : 0; }
   songTime() {
     if (!this.ctx) return (performance.now() / 1000) - this._fallbackStart;
-    return this.ctx.currentTime - this.songStart - this.latency * 0.5;
+    // L'horloge audio avance par paquets (10-20 ms sur certains téléphones) : on la lisse avec
+    // l'horloge système pour que la balle glisse sans à-coups, calée sur le son réellement entendu.
+    const now = performance.now() / 1000;
+    this._lat = this._lat == null ? this.latency : this._lat + (Math.min(0.3, this.latency) - this._lat) * 0.02;
+    const raw = this.ctx.currentTime - this.songStart - this._lat;
+    if (this.ctx.state !== 'running' || this._ct == null) { this._ct = raw; this._cp = now; return raw; }
+    let p = this._ct + (now - this._cp); const err = raw - p;
+    if (Math.abs(err) > 0.1) p = raw; else p = Math.max(this._ct, p + err * 0.08);
+    this._ct = p; this._cp = now; return p;
   }
 
   // ------------------------------------------------------------- musique
   startSong(music, sections, fromTime = 0) {
-    this.stopSong(0);
+    this.stopSong(0); this._ct = null;
     const ctx = this.ensure();
     this.song = createSong(music, sections);
     const st = this.song.style;
