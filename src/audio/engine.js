@@ -19,8 +19,11 @@ export class AudioEngine {
     const ctx = this.ctx = new AC({ latencyHint: 'interactive' });
     this.master = ctx.createDynamicsCompressor();
     this.master.threshold.value = -14; this.master.ratio.value = 4; this.master.attack.value = 0.004; this.master.release.value = 0.2;
-    this.out = ctx.createGain(); this.out.gain.value = 0.9;
-    this.master.connect(this.out); this.out.connect(ctx.destination);
+    // limiteur final : aucune saturation, même sur les impacts et les drops
+    this.limiter = ctx.createDynamicsCompressor();
+    this.limiter.threshold.value = -6; this.limiter.knee.value = 0; this.limiter.ratio.value = 20; this.limiter.attack.value = 0.001; this.limiter.release.value = 0.12;
+    this.out = ctx.createGain(); this.out.gain.value = 0.82;
+    this.master.connect(this.limiter); this.limiter.connect(this.out); this.out.connect(ctx.destination);
     this.music = ctx.createGain(); this.music.gain.value = this.musicVol;
     this.sfx = ctx.createGain(); this.sfx.gain.value = this.sfxVol;
     this.music.connect(this.master); this.sfx.connect(this.master);
@@ -79,6 +82,7 @@ export class AudioEngine {
     this.songStart = ctx.currentTime + 0.06 - fromTime;
     this.nextStep = Math.max(0, Math.ceil(fromTime / this.stepDur - 1e-6));
     this.songGain = ctx.createGain(); this.songGain.gain.value = 1; this.songGain.connect(this.music); this.songGain.connect(this.revSend); this.songGain.connect(this.delaySend);
+    this.pump = ctx.createGain(); this.pump.gain.value = 1; this.pump.connect(this.songGain);
     this.playing = true;
     this._schedule();
     this.timer = setInterval(() => this._schedule(), 25);
@@ -130,7 +134,9 @@ export class AudioEngine {
   }
 
   _note(e, t) {
-    const ctx = this.ctx, st = this.song.style, out = this.songGain; if (!out) return;
+    const ctx = this.ctx, st = this.song.style, drums = this.songGain; if (!drums) return;
+    // les instruments mélodiques passent par le « pompage » qui s'efface sous chaque grosse caisse
+    const out = ['bass', 'arp', 'lead', 'pad'].includes(e.inst) ? this.pump : drums;
     const sd = this.stepDur;
     switch (e.inst) {
       case 'kick': {
@@ -140,6 +146,7 @@ export class AudioEngine {
         o.frequency.setValueAtTime(hard ? 170 : 150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
         o.connect(g); this._env(g, t, 0.002, e.v * (hard ? 1.0 : 0.85), 0.32, 0.0001, 0);
         o.start(t); o.stop(t + 0.4);
+        if (this.pump && e.v > 0.8) { const p = this.pump.gain, rel = Math.min(0.24, this.stepDur * 3.2); p.cancelScheduledValues(t); p.setValueAtTime(p.value > 0 ? Math.min(1, p.value) : 1, t); p.linearRampToValueAtTime(0.42, t + 0.008); p.setTargetAtTime(1, t + 0.02, rel / 3); }
         if (this.onBeat) this.beatQueue.push(t);
         break;
       }
@@ -155,6 +162,25 @@ export class AudioEngine {
         const g = ctx.createGain(); f.connect(g); g.connect(out);
         const d = e.inst === 'ohat' ? 0.2 : 0.035;
         this._noise(t, d + 0.05, f); this._env(g, t, 0.001, e.v * 0.22, d, 0.0001, 0);
+        break;
+      }
+      case 'riser': {
+        const dur = e.d * sd;
+        const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 3; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(9000, t + dur);
+        const g = ctx.createGain(); f.connect(g); g.connect(drums); g.connect(this.revSend);
+        this._noise(t, dur + 0.05, f); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(e.v * 0.28, t + dur * 0.95); g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.02);
+        const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(880, t + dur);
+        const of = ctx.createBiquadFilter(); of.type = 'lowpass'; of.frequency.value = 1800; o.connect(of); of.connect(og); og.connect(drums);
+        og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(e.v * 0.05, t + dur); og.gain.linearRampToValueAtTime(0.0001, t + dur + 0.02);
+        o.start(t); o.stop(t + dur + 0.05);
+        break;
+      }
+      case 'impact': {
+        const g = ctx.createGain(); g.connect(drums); g.connect(this.revSend);
+        const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(28, t + 0.9);
+        o.connect(g); this._env(g, t, 0.003, e.v * 0.7, 0.9, 0.0001, 0); o.start(t); o.stop(t + 1);
+        const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; const g2 = ctx.createGain(); f.connect(g2); g2.connect(drums);
+        this._noise(t, 0.5, f); this._env(g2, t, 0.002, e.v * 0.35, 0.45, 0.0001, 0);
         break;
       }
       case 'crash': {

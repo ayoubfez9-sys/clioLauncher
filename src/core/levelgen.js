@@ -46,6 +46,9 @@ export function generateLevel(meta, { log = () => {} } = {}) {
   if (meta.d >= 0.35) extras.push('lasers', 'sweepers', 'boom', 'jump', 'spikes');
   const available = [...new Set([...feats, ...extras])];
   const ri = (a, b) => a + Math.floor(R() * (b - a + 1));
+  const beatPh = () => (R() < 0.5 ? 0 : Math.PI);
+  // délai d'apparition tel que l'obstacle surgisse exactement sur un temps (au moins 'min' s avant l'arrivée)
+  const beatLead = (r, min) => { const tr = (r + 0.5) / L.speed, half = beat / 2; const tPop = Math.floor((tr - min) / half) * half; return tr - tPop; };
   const pick = (arr) => arr[Math.floor(R() * arr.length)];
 
   // état géométrique courant
@@ -174,8 +177,10 @@ export function generateLevel(meta, { log = () => {} } = {}) {
     sliders(r, q) {
       const [lo, hi] = band[r]; if (hi - lo < 2) return 1;
       const per = (q > 0.6 && R() < 0.5 ? 2 : 4) * beat;
-      L.addObs({ k: 'slider', r, x: cx(r, (lo + hi) / 2), amp: (hi - lo) / 2, per, ph: R() * Math.PI * 2 });
-      if (q > 0.7 && R() < 0.4 && hi - lo >= 4) L.addObs({ k: 'slider', r, x: cx(r, (lo + hi) / 2), amp: (hi - lo) / 2, per, ph: R() * Math.PI * 2 });
+      const runS = q > 0.45 && R() < 0.4 ? ri(2, 3) : 1;
+      for (let k = 0; k < runS; k++) { const rr = r + k * 4; if (rr >= L.rows - 3) break; L.addObs({ k: 'slider', r: rr, x: cx(rr, (band[rr][0] + band[rr][1]) / 2), amp: (band[rr][1] - band[rr][0]) / 2, per, ph: beatPh() + (k % 2) * Math.PI }); }
+      if (runS > 1) return (runS - 1) * 4 + 1;
+      if (q > 0.7 && R() < 0.4 && hi - lo >= 4) L.addObs({ k: 'slider', r, x: cx(r, (lo + hi) / 2), amp: (hi - lo) / 2, per, ph: beatPh() + Math.PI });
       return 1;
     },
     crumble(r, q) {
@@ -203,42 +208,47 @@ export function generateLevel(meta, { log = () => {} } = {}) {
       const cols = bandCols(r).filter((c) => freeCell(r, c)); if (cols.length < 2) return 1;
       const n = Math.min(cols.length - 1, 1 + Math.floor(R() * (1 + q * 2)));
       const used = new Set();
-      for (let k = 0; k < n; k++) { const c = pick(cols); if (used.has(c)) continue; used.add(c); L.addObs({ k: 'popper', r, x: cx(r, c), lead: 0.45 + R() * 0.3 }); }
+      for (let k = 0; k < n; k++) { const c = pick(cols); if (used.has(c)) continue; used.add(c); L.addObs({ k: 'popper', r, x: cx(r, c), lead: beatLead(r, 0.42) }); }
+      // vague : les blocs surgissent en diagonale, un par croche
+      if (q > 0.5 && R() < 0.35) { let c = pick(bandCols(r) || [3]); for (let k = 1; k <= 3; k++) { const rr = r + k * 2; if (rr >= L.rows - 2) break; c = Math.max(band[rr][0], Math.min(band[rr][1], c + (k % 2 ? 1 : -1))); if (L.cells[rr][c] !== T.EMPTY && freeCell(rr, c)) L.addObs({ k: 'popper', r: rr, x: cx(rr, c), lead: beatLead(rr, 0.42) }); } return 7; }
       return 1;
     },
     hammers(r, q) {
       const [lo, hi] = band[r];
       const half = (hi - lo) / 2;
-      L.addObs({ k: 'hammer', r, x: cx(r, (lo + hi) / 2), amp: Math.asin(Math.min(0.95, half / 2.9)) + 0.08, per: (q > 0.65 && R() < 0.5 ? 2 : 4) * beat, ph: R() * Math.PI * 2 });
-      return 1;
+      const per = (q > 0.65 && R() < 0.5 ? 2 : 4) * beat, run = q > 0.35 && R() < 0.5 ? ri(2, q > 0.7 ? 4 : 3) : 1, ph0 = beatPh();
+      // couloir de marteaux : un toutes les 4 rangées (un temps), en alternance
+      for (let k = 0; k < run; k++) { const rr = r + k * 4; if (rr >= L.rows - 3) break; const [l2, h2] = band[rr]; L.addObs({ k: 'hammer', r: rr, x: cx(rr, (l2 + h2) / 2), amp: Math.asin(Math.min(0.95, Math.max(1, (h2 - l2) / 2) / 2.9)) + 0.08, per, ph: ph0 + (k % 2) * Math.PI }); }
+      return (run - 1) * 4 + 1;
     },
     doors(r, q) {
       const cols = bandCols(r); if (!cols.length) return 1;
-      L.addObs({ k: 'door', r, gx: cx(r, pick(cols)), x: cx(r, 3), per: (q > 0.6 ? 2 : 4) * beat, ph: R() * Math.PI * 2 });
+      L.addObs({ k: 'door', r, gx: cx(r, pick(cols)), x: cx(r, 3), per: (q > 0.6 ? 2 : 4) * beat, ph: Math.PI / 2 + pick([0, Math.PI]) });
       return 1;
     },
     sweepers(r, q) {
       const [lo, hi] = band[r]; if (hi - lo < 2) return 1;
       const side = R() < 0.5 ? -1 : 1, cover = ri(1, Math.max(1, hi - lo - (q > 0.6 ? 0 : 1)));
       const xe = side < 0 ? cx(r, lo + cover - 1) + 0.48 : cx(r, hi - cover + 1) - 0.48;
-      L.addObs({ k: 'sweeper', r, side, xe, x: xe, lead: 0.55 + (1 - q) * 0.25 });
+      L.addObs({ k: 'sweeper', r, side, xe, x: xe, lead: beatLead(r, 0.5 + (1 - q) * 0.2) });
       return 1;
     },
     spinners(r, q) {
       const cols = bandCols(r).filter((c) => c > band[r][0] && c < band[r][1]); if (!cols.length) return 1;
       const dir = R() < 0.5 ? -1 : 1;
-      L.addObs({ k: 'spinner', r, x: cx(r, pick(cols)), len: 1.25, w: dir * Math.PI * 2 / ((q > 0.6 ? 2 : 4) * beat), ph: R() * Math.PI * 2 });
+      L.addObs({ k: 'spinner', r, x: cx(r, pick(cols)), len: 1.25, w: dir * Math.PI * 2 / ((q > 0.6 ? 2 : 4) * beat), ph: pick([0, Math.PI / 2]) });
       return 2;
     },
     lasers(r, q) {
       const [lo, hi] = band[r];
-      L.addObs({ k: 'laser', r, x: cx(r, (lo + hi) / 2), x0: cx(r, lo), x1: cx(r, hi), beats: q > 0.6 ? 1 : 2, duty: 0.5, ph: pick([0, 0.25, 0.5, 0.75]) });
-      return 1;
+      const runL = q > 0.5 && R() < 0.45 ? ri(2, 4) : 1, phL = pick([0, 0.5]);
+      for (let k = 0; k < runL; k++) { const rr = r + k * 2; if (rr >= L.rows - 2) break; L.addObs({ k: 'laser', r: rr, x: cx(rr, (band[rr][0] + band[rr][1]) / 2), x0: cx(rr, band[rr][0]), x1: cx(rr, band[rr][1]), beats: q > 0.6 ? 1 : 2, duty: 0.5, ph: (phL + k * 0.5) % 1 }); }
+      return (runL - 1) * 2 + 1;
     },
     orbiters(r, q) {
       const [lo, hi] = band[r];
       const dir = R() < 0.5 ? -1 : 1;
-      L.addObs({ k: 'orbiter', r, x: cx(r, (lo + hi) / 2 + pick([-1, 0, 1])), rad: 1.1 + R() * 0.4, w: dir * Math.PI * 2 / (4 * beat), ph: R() * Math.PI * 2 });
+      L.addObs({ k: 'orbiter', r, x: cx(r, (lo + hi) / 2 + pick([-1, 0, 1])), rad: 1.1 + R() * 0.4, w: dir * Math.PI * 2 / (4 * beat), ph: pick([0, Math.PI / 2, Math.PI]) });
       return 2;
     },
     bumpers(r, q) {
@@ -267,7 +277,7 @@ export function generateLevel(meta, { log = () => {} } = {}) {
       for (let k = 0; k < len; k++) for (let c = 0; c < W; c++) L.cells[r + k][c] = T.EMPTY;
       // les rangées de la plateforme suivent le décalage de la première
       for (let k = 0; k < len; k++) L.off[r + k] = L.off[r];
-      L.addObs({ k: 'movplat', r, len, x: cx(r, (lo + hi) / 2), amp: Math.max(1, (hi - lo) / 2 - (q < 0.4 ? 1 : 0)), per: (q > 0.6 ? 4 : 8) * beat, ph: R() * Math.PI * 2, w: q < 0.35 ? 2 : 1 });
+      L.addObs({ k: 'movplat', r, len, x: cx(r, (lo + hi) / 2), amp: Math.max(1, (hi - lo) / 2 - (q < 0.4 ? 1 : 0)), per: (q > 0.6 ? 4 : 8) * beat, ph: beatPh(), w: q < 0.35 ? 2 : 1 });
       return len + 1;
     },
     portals(r, q) {
@@ -306,6 +316,7 @@ export function generateLevel(meta, { log = () => {} } = {}) {
       const f = pick(chosen);
       const need = SPAN_NEED[f] || 1;
       if (r + need > end) { r++; continue; }
+      if (r % 2) { r++; if (r + need > end) continue; }
       const span = F[f](r, q);
       r += span + gapMin + (R() < 0.3 ? ri(0, 2) : 0);
     }

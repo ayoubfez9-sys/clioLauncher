@@ -57,6 +57,9 @@ export class BallView {
     const g = this.group;
     g.visible = visible;
     g.position.set(ball.x, ball.y + BALL_R, -ball.z);
+    // écrasement à l'atterrissage, étirement au saut
+    this.squash = (this.squash || 0) * Math.exp(-dt * 9);
+    const sq = this.squash; g.scale.set(1 + 0.22 * sq, 1 - 0.3 * sq, 1 + 0.22 * sq); g.position.y -= BALL_R * 0.3 * Math.max(0, sq);
     // roulis : avance (axe X) et déplacement latéral (axe Z)
     const dz = ball.z - (this.lz ?? ball.z), dx = ball.x - (this.lx ?? ball.x);
     this.lz = ball.z; this.lx = ball.x;

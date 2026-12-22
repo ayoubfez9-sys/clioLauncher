@@ -371,6 +371,7 @@ export class UI {
     this.root.append(ov);
   }
   flash(text) { this.hud.toast(text, true); }
+  dropFlash() { const f = document.getElementById('flash'); if (!f) return; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
   achievement(a) {
     this.toastEl.innerHTML = `<span>🏆</span><div><small>Succès débloqué</small><b>${a.name}</b></div><em>${DIA} +${a.reward}</em>`;
     this.toastEl.classList.remove('on'); void this.toastEl.offsetWidth; this.toastEl.classList.add('on');

@@ -36,16 +36,21 @@ export function createSong(music, sections) {
   for (const s of sections) for (let i = 0; i < s.bars; i++) barInfo.push({ e: s.energy, kind: s.kind, first: i === 0, last: i === s.bars - 1, idx: i });
   const energyAt = (bar) => (barInfo[bar] || { e: 1, kind: 'outro' });
 
-  // motif mélodique (2 mesures)
-  const motif = [];
-  let p = 4;
-  for (let s = 0; s < 32; s++) {
-    const strong = s % 4 === 0;
-    if (R() < (strong ? 0.75 : s % 2 === 0 ? 0.35 : 0.12)) {
-      p += Math.floor(R() * 5) - 2; if (p < 0) p = 1; if (p > 9) p = 8;
-      motif.push({ s, d: p, len: strong && R() < 0.5 ? 3 : 1 });
+  // deux motifs mélodiques de 2 mesures (A : question, B : réponse) pour des phrases de 8 mesures
+  const mkMotif = (start) => {
+    const out = []; let p = start;
+    for (let s = 0; s < 32; s++) {
+      const strong = s % 4 === 0;
+      if (R() < (strong ? 0.75 : s % 2 === 0 ? 0.35 : 0.12)) {
+        p += Math.floor(R() * 5) - 2; if (p < 0) p = 1; if (p > 9) p = 8;
+        out.push({ s, d: p, len: strong && R() < 0.5 ? 3 : 1 });
+      }
     }
-  }
+    // la réponse se termine sur la tonique
+    if (start === 0 && out.length) out[out.length - 1].d = 7;
+    return out;
+  };
+  const motif = mkMotif(4), motifB = mkMotif(0);
   const arpShape = [[0, 1, 2, 1], [0, 2, 1, 2], [0, 1, 2, 3], [2, 1, 0, 1]][Math.floor(R() * 4)];
   const bassShape = [[0, 0, 7, 0], [0, 7, 0, 7], [0, 0, 0, 12], [0, 12, 7, 0]][Math.floor(R() * 4)];
 
@@ -71,7 +76,7 @@ export function createSong(music, sections) {
     }
     // arpège
     if (e >= 1 || info.kind === 'plain') {
-      const rate = style.arpRate;
+      const rate = e >= 3 ? Math.max(1, Math.floor(style.arpRate / 2)) : style.arpRate;
       for (let s = 0; s < 16; s += rate) {
         const i = arpShape[(s / rate) % 4];
         add('arp', s, deg(chordDeg + i * 2, e >= 2 ? 1 : 0), 0.5 + (s % 4 === 0 ? 0.2 : 0), rate);
@@ -80,9 +85,11 @@ export function createSong(music, sections) {
     // mélodie
     if (e >= 2 || (info.kind === 'plain' && bar % 2 === 1)) {
       const half = (bar % 2) * 16;
-      for (const m of motif) if (m.s >= half && m.s < half + 16) {
+      const mm = bar % 8 < 4 ? motif : motifB;
+      for (const m of mm) if (m.s >= half && m.s < half + 16) {
         const vary = (bar % 4 === 3 && m.s % 8 === 4) ? 2 : 0;
         add('lead', m.s - half, deg(chordDeg + m.d + vary, 1), 0.55, m.len * 2);
+        if (info.kind === 'finale' || (e >= 3 && bar % 8 >= 4)) add('lead', m.s - half, deg(chordDeg + m.d + vary, 2), 0.3, m.len * 2);
       }
     }
     // batterie
@@ -99,7 +106,8 @@ export function createSong(music, sections) {
     // roulement de fin de section vers une section plus intense
     const next = energyAt(bar + 1);
     if (info.last && next.e > e) for (let s = 8; s < 16; s++) add('snare', s, 0, 0.3 + (s - 8) * 0.08);
-    if (info.first && e >= 3) add('crash', 0, 0, 0.8);
+    if (info.last && next.e >= 3 && e < 3) add('riser', 0, 0, 0.8, 16);
+    if (info.first && e >= 3) { add('crash', 0, 0, 0.8); add('impact', 0, 0, 1); }
     cache.set(bar, ev);
     return ev;
   }

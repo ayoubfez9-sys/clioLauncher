@@ -8,6 +8,12 @@ import { ObstacleFactory } from './obstacles.js';
 import { mulberry32 } from '../core/rng.js';
 
 const AHEAD = 95, BEHIND = 12;
+// La piste se construit devant la balle : invisible au-delà de FAR rangées, en place à NEAR rangées.
+const FAR = 44, NEAR = 25;
+const STYLES = ['rise', 'drop', 'side', 'flip', 'wave', 'drop', 'rise'];
+const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+const easeOut = (u) => 1 - Math.pow(1 - u, 3);
+const easeBack = (u) => { const c = 1.6; const x = u - 1; return 1 + (c + 1) * x * x * x + c * x * x; };
 const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpS = new THREE.Vector3(), tmpP = new THREE.Vector3(), tmpE = new THREE.Euler(), tmpC = new THREE.Color();
 
 export class WorldView {
@@ -40,8 +46,10 @@ export class WorldView {
     this._decor(L, world);
     this._ambient(world);
     this._finish(L, world);
+    this._speedLines(world);
     this.collected = new Set();
     this.mood = 0;
+    this.relayout(0.5);
     return scene;
   }
 
@@ -94,10 +102,19 @@ export class WorldView {
         tmpM.compose(tmpP.set(e.x, e.y, -(e.r + 0.5)), tmpQ, tmpS.set(1, 1, 1));
         m.setMatrixAt(i, tmpM);
         m.setColorAt(i, (e.r + e.c) % 2 ? tileCol : altCol);
+        e.ang = Math.atan(slope); e.sy = 1;
       });
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      this.tileSets.push({ m, list, lo: 0 });
       this.scene.add(m); return m;
     };
+    this.tileSets = [];
+    // style d'apparition par section (déterministe)
+    const R = mulberry32(L.meta.seed + 7);
+    this.secAnim = (L.sections || []).map((s, i) => ({
+      style: s.kind === 'outro' ? 'rise' : STYLES[Math.floor(R() * STYLES.length)],
+      fall: (s.kind === 'rush' || s.kind === 'finale' || (s.kind === 'mix' && R() < 0.5)) && !w.below,
+    }));
     inst(groups[T.FLOOR], this.floorMat);
     if (groups[T.GLASS].length) inst(groups[T.GLASS], glassMat);
     if (groups[T.LAVA].length) inst(groups[T.LAVA], lavaMat);
@@ -117,6 +134,7 @@ export class WorldView {
       const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: w.tileSide, roughness: 0.6, metalness: 0.4 }), Math.max(1, sup.length));
       sup.forEach(([x, y, r], i) => { tmpM.compose(tmpP.set(x, y - 0.45, -(r + 0.5)), tmpQ.identity(), tmpS.set(1, 26, 1)); m.setMatrixAt(i, tmpM); });
       m.frustumCulled = false; this.scene.add(m);
+      this.tileSets.push({ m, list: sup.map(([x, y, r]) => ({ r, c: 3, x, y: y - 0.45, ang: 0, sy: 26 })), lo: 0 });
     }
   }
 
@@ -152,7 +170,7 @@ export class WorldView {
   _decor(L, w) {
     const R = mulberry32(L.meta.seed + 99);
     const q = this.q;
-    this.decorSets = [];
+    this.decorSets = []; this.decorMats = [];
     const span = 150;
     const add = (geo, mat, n, place, opts = {}) => {
       n = Math.max(1, Math.round(n * (q.level === 0 ? 0.5 : q.level === 1 ? 0.8 : 1)));
@@ -160,6 +178,7 @@ export class WorldView {
       const items = [];
       for (let i = 0; i < n; i++) { const it = { z: (i / n) * span, seed: R() }; place(it, R); items.push(it); }
       this.decorSets.push({ m, items, place, span, R, spin: opts.spin || 0 });
+      if (mat.emissive) this.decorMats.push([mat, mat.emissiveIntensity || 0]);
       this.scene.add(m);
       this._layoutDecor(this.decorSets[this.decorSets.length - 1], 0, true);
     };
@@ -256,6 +275,32 @@ export class WorldView {
     this.ambVel = { snow: [0, -2, 0], embers: [0, 2.5, 0], sand: [-6, 0, 2], steam: [0, 1.2, 0], fireflies: [0, 0.3, 0], feathers: [0.5, -0.8, 0], pixels: [0, 1, 0] }[w.particles] || [0, 0, 0];
   }
 
+  // traits de vitesse, visibles dans les passages intenses
+  _speedLines(w) {
+    const n = Math.round(70 * Math.max(0.5, this.q.particles));
+    const pos = new Float32Array(n * 6);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    this.lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    this.lines.frustumCulled = false; this.scene.add(this.lines);
+    this.lineR = mulberry32(3); this.lineInit = false;
+  }
+  _updateLines(ball, dt) {
+    const a = this.lines.geometry.attributes.position.array, R = this.lineR, n = a.length / 6;
+    const cz = -ball.z + 8, k = Math.max(0, Math.min(1, (this.mood - 1.6) / 1.2));
+    this.lines.material.opacity += (k * 0.55 - this.lines.material.opacity) * Math.min(1, dt * 3);
+    if (this.lines.material.opacity < 0.01 && this.lineInit) return;
+    for (let i = 0; i < n; i++) {
+      const o = i * 6;
+      if (!this.lineInit || a[o + 2] > cz + 2) {
+        const ang = R() * Math.PI * 2, rad = 3.2 + R() * 7;
+        const x = ball.x + Math.cos(ang) * rad, y = ball.y + 1.5 + Math.sin(ang) * rad * 0.8, z = cz - 10 - R() * 60, len = 2.5 + R() * 4;
+        a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = x; a[o + 4] = y; a[o + 5] = z - len;
+      }
+    }
+    this.lineInit = true;
+    this.lines.geometry.attributes.position.needsUpdate = true;
+  }
+
   _finish(L, w) {
     const r = Math.floor(L.finishRow), y = L.hgt[r], z = -(r + 0.5);
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: w.accent, emissiveIntensity: 0.6 });
@@ -290,11 +335,15 @@ export class WorldView {
     this.ballLight.position.set(ball.x, ball.y + 1.2, -zb);
     this.ballLight.intensity = w.night ? 4 + pulse * 3 : 0;
 
+    this.zb = zb;
+    this._layoutTiles(zb, false);
     this._updateDyn(t, rb);
     this._updateObstacles(t, rb);
     this._updateItems(t, rb, ball);
     for (const s of this.decorSets) this._layoutDecor(s, camZ, false);
     this._updateAmbient(dt, ball);
+    this._updateLines(ball, dt);
+    for (const [m, base] of this.decorMats) m.emissiveIntensity = base * (1 + pulse * 0.9) + pulse * 0.08 * this.mood;
   }
 
   sectionAt(r) { const S = this.L.sections; if (!S) return null; let s = S[0]; for (const x of S) if (r >= x.row) s = x; return s; }
@@ -322,8 +371,10 @@ export class WorldView {
         if (t >= tb) { s = 0; if (!e.boomed && this.fx) { e.boomed = true; this.fx.burst(e.x, e.y + 0.1, -(e.r + 0.5), 0xff7a2a, 22, 5); this.fx.shards(e.x, e.y, -(e.r + 0.5), 0xff5a2a, 8); } }
         else e.boomed = false;
       }
-      tmpE.set(rx, 0, rz); tmpQ.setFromEuler(tmpE);
-      tmpM.compose(tmpP.set(e.x, y, -(e.r + 0.5)), tmpQ, tmpS.set(s, s, s)); m.setMatrixAt(e.i, tmpM);
+      const A = this.assemble(e.r, e.c, this.zb);
+      tmpE.set(rx + A.rx, 0, rz + A.rz); tmpQ.setFromEuler(tmpE);
+      const ss = s * A.s;
+      tmpM.compose(tmpP.set(e.x + A.dx, y + A.dy, -(e.r + 0.5)), tmpQ, tmpS.set(ss, ss, ss)); m.setMatrixAt(e.i, tmpM);
       if (e.tp === T.BOOM || e.tp === T.BOOM_AFTER) m.setColorAt(e.i, col || tmpC.set(this.w.tile));
       any = true;
     }
@@ -345,6 +396,10 @@ export class WorldView {
       let v = this.active.get(o);
       if (!v) { v = this.obsF.acquire(o.k); if (!v.group.parent) this.obsRoot.add(v.group); this.active.set(o, v); }
       this.obsF.update(v, o, t, L);
+      const u = clamp01((FAR - 6 - (o.r - this.zb)) / 12);
+      if (u <= 0) v.group.visible = false;
+      else if (u < 1) { v.group.position.y += (1 - easeBack(u)) * 9; v.group.visible = v.group.visible !== false; }
+      else if (o.k !== 'popper') v.group.visible = true;
     }
   }
 
@@ -358,13 +413,14 @@ export class WorldView {
       let px = d.x, py = L.floorY(d.z) + d.y + Math.sin(t * 3 + d.r) * 0.06, pz = -d.z;
       if (d.pull != null && !got) { const k = d.pull; px += (ball.x - px) * k; py += (ball.y + 0.3 - py) * k; pz += (-ball.z - pz) * k; }
       tmpE.set(0, spin + d.r, 0); tmpQ.setFromEuler(tmpE);
-      tmpM.compose(tmpP.set(px, py, pz), tmpQ, tmpS.setScalar(got ? 0 : 1 + this.pulse * 0.25));
+      const ua = clamp01((FAR - 2 - (d.r - this.zb)) / 6);
+      tmpM.compose(tmpP.set(px, py, pz), tmpQ, tmpS.setScalar(got ? 0 : (1 + this.pulse * 0.25) * easeOut(ua)));
       m.setMatrixAt(d.i, tmpM);
     }
     m.instanceMatrix.needsUpdate = true;
     for (const g of this.special) {
       const { it, m: mesh } = g.userData;
-      g.visible = !this.collected.has(it.id) && Math.abs(it.r - rb) < AHEAD;
+      g.visible = !this.collected.has(it.id) && it.r - rb < FAR - 3 && it.r > rb - 4;
       if (!g.visible) continue;
       mesh.rotation.y = t * 2; g.position.y = L.floorY(it.z) + it.y + Math.sin(t * 2.5) * 0.08;
     }
@@ -384,6 +440,67 @@ export class WorldView {
   }
 
   markCollected(it) { this.collected.add(it.id); }
+  // transformation d'apparition / d'effondrement d'une dalle de la rangée r, colonne c
+  assemble(r, c, zb) {
+    const out = this._A || (this._A = { dx: 0, dy: 0, rx: 0, rz: 0, s: 1 });
+    out.dx = out.dy = out.rx = out.rz = 0; out.s = 1;
+    const sec = this.secIdx(r), an = this.secAnim && this.secAnim[sec];
+    if (!an) return out;
+    const d = r - zb;
+    if (d > NEAR - 1) {
+      let u = clamp01((FAR - d) / (FAR - NEAR) - (an.style === 'wave' || an.style === 'side' ? Math.abs(c - 3) * 0.07 : 0));
+      if (u <= 0) { out.s = 0; return out; }
+      const k = 1 - u;
+      switch (an.style) {
+        case 'rise': { const e = easeOut(u); out.dy = -(1 - e) * 7; out.rx = (1 - e) * 0.9; out.s = 0.35 + 0.65 * e; break; }
+        case 'wave': { const e = easeBack(u); out.dy = -(1 - e) * 5; out.s = Math.min(1, 0.2 + u); break; }
+        case 'drop': { const e = easeBack(u); out.dy = (1 - e) * 11; out.rz = k * (c - 3) * 0.3; out.s = 0.5 + 0.5 * u; break; }
+        case 'side': { const e = easeOut(u); out.dx = (c < 3 ? -1 : c > 3 ? 1 : (r % 2 ? 1 : -1)) * (1 - e) * 10; out.dy = (1 - e) * 1.5; out.rz = (c < 3 ? 1 : -1) * k * 1.2; break; }
+        case 'flip': { const e = easeOut(u); out.rx = (1 - e) * Math.PI; out.dy = -(1 - e) * 2.5; out.s = e; break; }
+      }
+      return out;
+    }
+    if (an.fall && d < -2.5) {
+      const f = -d - 2.5;
+      if (f > 12) { out.s = 0; return out; }
+      out.dy = -(f * f * 0.35 + f * 0.4) * (1 + ((r * 7 + c * 3) % 5) * 0.12); out.rx = f * 0.12 * ((c % 2) ? 1 : -1); out.rz = f * 0.08 * (c - 3);
+    }
+    return out;
+  }
+  secIdx(r) {
+    const S = this.L.sections; if (!S) return -1;
+    if (this._sr == null || r < S[this._sr].row || (this._sr + 1 < S.length && r >= S[this._sr + 1].row)) {
+      let i = 0; while (i + 1 < S.length && r >= S[i + 1].row) i++; this._sr = i;
+    }
+    return this._sr;
+  }
+  _layoutTiles(zb, all) {
+    const rb = Math.floor(zb);
+    for (const set of this.tileSets) {
+      const { m, list } = set;
+      let lo = Infinity, hi = -1;
+      let i0 = 0, i1 = list.length;
+      if (!all) {
+        while (set.lo < list.length && list[set.lo].r < rb - 15) set.lo++;
+        i0 = set.lo;
+      } else set.lo = 0;
+      for (let i = i0; i < i1; i++) {
+        const e = list[i];
+        if (!all && e.r > rb + FAR + 2) break;
+        const A = this.assemble(e.r, e.c, zb);
+        tmpE.set(e.ang + A.rx, 0, A.rz); tmpQ.setFromEuler(tmpE);
+        tmpM.compose(tmpP.set(e.x + A.dx, e.y + A.dy, -(e.r + 0.5)), tmpQ, tmpS.set(A.s, A.s * e.sy, A.s));
+        m.setMatrixAt(i, tmpM);
+        if (i < lo) lo = i; if (i > hi) hi = i;
+      }
+      if (hi >= lo) {
+        if (m.instanceMatrix.addUpdateRange && !all) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(lo * 16, (hi - lo + 1) * 16); }
+        m.instanceMatrix.needsUpdate = true;
+      }
+    }
+  }
+  relayout(zb) { this.zb = zb; this._sr = null; for (const s of this.tileSets) s.lo = 0; this._layoutTiles(zb, true); }
+
   resetCollected(keep) { this.collected = new Set(keep); for (const d of this.diaList) d.pull = null; this.dynLo = 0; this.obsLo = 0; this.diaLo = 0; for (const e of this.dyn) e.boomed = false; }
 
   dispose() {

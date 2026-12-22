@@ -11,7 +11,7 @@ import { CameraRig } from './render/renderer.js';
 export class Game {
   constructor(app) {
     this.app = app; this.state = 'idle';
-    this.rig = new CameraRig(app.renderer.camera);
+    this.rig = new CameraRig(app.renderer.camera); app.renderer.rigRef = this.rig;
     this.pointer = null;
     this.bot = null;
     this._bindInput();
@@ -35,7 +35,7 @@ export class Game {
       const dx = e.clientX - this.pointer.x; this.pointer.x = e.clientX;
       if (this.state === 'play' && this.ball && this.ball.alive) {
         const sens = this.app.save.data.settings.sens;
-        this.ball.tx += dx * (7 / Math.max(300, window.innerWidth)) * sens;
+        this.ball.tx += dx * this.rig.unitsPerPx * sens;
       }
       e.preventDefault();
     }, { passive: false });
@@ -77,8 +77,9 @@ export class Game {
     this.got = new Set(this.checkpoint ? this.checkpoint.got : []);
     if (this.checkpoint) { this.runStats.diamonds = this.checkpoint.diamonds; this.runStats.stars = [...this.checkpoint.stars]; }
     this.view.destroyed = this.ball.destroyed;
+    this.view.relayout(this.ball.z);
     this.fx.clear(); this.ballView.resetTrail(); this.rig.reset();
-    this.deadT = 0; this.winT = 0; this.botRow = -1;
+    this.deadT = 0; this.winT = 0; this.botRow = -1; this.lastSec = null;
     this.state = 'ready';
     this.app.audio.stopSong(0.05);
     this.app.ui.hud.ready(this);
@@ -123,6 +124,8 @@ export class Game {
     this.showT += dt;
     const L = this.L, cam = this.app.renderer.camera, b = this.ball;
     const t = 4 + this.showT, z = 3 + (this.showT * 1.2) % 40;
+    if (this._lastShowZ != null && z < this._lastShowZ) this.view.relayout(z);
+    this._lastShowZ = z;
     b.z = z; b.t = z / L.speed; b.x = 0; b.y = L.floorY(z);
     const a = this.showT * 0.12;
     cam.position.set(Math.sin(a) * 7.5, L.floorY(z) + 3.6 + Math.sin(a * 0.7), -z + Math.cos(a) * 5 + 2);
@@ -157,7 +160,7 @@ export class Game {
     } else if (this.state === 'dead') {
       this.deadT += dt;
       if (b.death === 'fall' || b.death === 'lava') { b.vy -= 25 * dt; b.y += b.vy * dt; b.z += this.L.speed * dt * 0.4; }
-      if (this.deadT > 1.1 && !this.shownDefeat) { this.shownDefeat = true; app.ui.showDefeat(this); }
+      if (this.deadT > 0.8 && !this.shownDefeat) { this.shownDefeat = true; app.ui.showDefeat(this); }
     } else if (this.state === 'won') {
       this.winT += dt;
       b.z += this.L.speed * dt * Math.max(0.15, 1 - this.winT * 0.5); b.t += dt;
@@ -166,7 +169,13 @@ export class Game {
     }
     const visible = !(this.state === 'dead' && b.death === 'hit');
     this.ballView.update(b, dt, this.state === 'play' ? this.fx : null, visible);
-    this.rig.update(b, this.L, dt, this.state === 'dead' ? 'dead' : 'play', this.world);
+    const sec = this.view.sectionAt(Math.floor(b.z));
+    if (sec !== this.lastSec) {
+      // entrée dans une section intense : à-coup de caméra, flash et vibration, sur le temps fort
+      if (this.lastSec && sec && sec.energy >= 3 && this.state === 'play') { this.rig.punch(1); this.app.ui.flash && this.app.ui.dropFlash(); this.app.haptics.tap(); }
+      this.lastSec = sec;
+    }
+    this.rig.update(b, this.L, dt, this.state === 'dead' ? 'dead' : 'play', this.world, { kind: sec && sec.kind, mood: this.view.mood, pulse: this.view.pulse || 0 });
     this.view.update(this.state === 'paused' ? b.t : Math.max(b.t, 0), b, this.state === 'paused' ? 0 : dt, b.z);
     if (this.state !== 'paused') this.fx.update(dt);
     app.renderer.render(this.scene, this.view.pulse * 0.25 + this.view.mood * 0.08);
@@ -179,8 +188,8 @@ export class Game {
     const app = this.app, A = app.audio, H = app.haptics;
     for (const e of b.events) {
       switch (e.type) {
-        case 'jump': A.sfxPlay('jump'); app.save.data.stats.jumps++; H.tap(); break;
-        case 'land': A.sfxPlay('land'); break;
+        case 'jump': this.ballView.squash = -0.6; A.sfxPlay('jump'); app.save.data.stats.jumps++; H.tap(); break;
+        case 'land': A.sfxPlay('land'); this.ballView.squash = 1; this.fx.burst(b.x, b.y + 0.05, -b.z, this.world.accent2, 10, 2, 0.4); break;
         case 'bounce': A.sfxPlay('bounce'); H.tap(); this.rig.hit(0.15); break;
         case 'portal': A.sfxPlay('portal'); app.save.data.stats.portals++; this.fx.burst(b.x, b.y + 0.4, -b.z, 0x9a7bff, 24, 3); break;
         case 'shieldbreak': A.sfxPlay('shieldbreak'); H.impact(); this.rig.hit(0.4); this.fx.shards(e.data.x, this.L.hgt[e.data.r], -(e.data.r + 0.5), this.world.obstacle, 16); app.save.data.stats.shieldsUsed++; app.ui.hud.toast('Bouclier brisé !'); break;

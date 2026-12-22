@@ -4,7 +4,7 @@ export const HALF = (W - 1) / 2;
 export const RPB = 4;              // rangées par temps (1 rangée = une double-croche)
 export const RPBAR = 16;           // rangées par mesure (4/4)
 export const BALL_R = 0.3;         // rayon de la balle
-export const LAT = 55;             // réactivité latérale (1/s)
+export const LAT = 90;             // réactivité latérale (1/s)
 export const JUMP_ROWS = 4;        // longueur d'un saut de tremplin (rangées)
 export const SUBSTEP = 1 / 240;    // pas physique maximal
 
