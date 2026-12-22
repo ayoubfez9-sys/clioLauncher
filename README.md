@@ -2,7 +2,7 @@
 
 Jeu d'horreur de survie en vue subjective : vous êtes gardien de nuit dans la régie d'une chaîne de télé fermée en 1996, de minuit à 6 heures. Quatre animatroniques (Bobo, Mira, Ratacâble, Audimat) rôdent dans le studio, et quelqu'un d'autre siffle dans le couloir.
 
-**El Silbón** (d'après la légende des Llanos) arrive dès la nuit 2. Son sifflement ment : fort, il est loin ; à peine audible, il est là. Mettez le masque, laissez-le compter ses trois os, et ne l'enlevez qu'après « trois ».
+**El Silbón** (d'après la légende des Llanos) arrive dès la nuit 2. Son sifflement ment : fort, il est loin ; à peine audible, il est là. Mettez le masque, laissez-le compter ses trois os, et ne l'enlevez qu'après « trois ». C'est un modèle 3D animé en direct : squelette de 50 articulations, pieds et mains placés par calcul, ombres portées dans la pièce.
 
 ![Hors Antenne](icon-512.png)
 

@@ -18,7 +18,7 @@ const CFG = {
   lure: { cooldown:10, cost:2, fascinate:8 },
   stare: { warn:9, jam:14, jamLen:7 },               // regarder trop longtemps la même caméra la brouille
   ghost: { react:3.4, cost:18 },                     // le costume vide
-  silbon: { gap:6.2, grace:5.8, back:.22, steps:[0,2.9,5.5,8.1], safe:9.1, gone:10.8 },   // El Silbón, secondes
+  silbon: { gap:6.2, grace:5.8, back:.22 },   // El Silbón, secondes
   nights: [null,[3,2,0,0,0],[5,4,3,0,4],[7,6,5,4,6],[10,8,8,7,8],[13,11,11,10,11],[16,14,14,13,14]],  // [Bobo, Mira, Rat, Audimat, El Silbón]
 };
 const CAM = {1:'PLATEAU A',2:'COULISSES',3:'COULOIR OUEST',4:'LOGE',5:'COULOIR EST',6:'GAINE',7:'ARCHIVES'};
@@ -88,7 +88,7 @@ vec3 tone(vec3 x){x=max(x,0.);return pow(clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+
 // Régie : panorama équirectangulaire 140° x 58°, couches de lumière additionnées
 const FS_OFFICE=HEAD+`
 uniform sampler2D tDesk,tNeon,tHall,tAir,tBlk,tMask,tAtlas,tSil;
-uniform vec3 SIL;          // El Silbón dans la pièce : présence, échelle, lumière
+uniform vec3 SIL;          // la régie sous l'éclairage d'El Silbón : présence, échelle, lumière
 uniform vec4 V;            // lacet, tangage, roulis, tan(fov/2)
 uniform float ASP,EXPO;
 uniform float wDesk,wNeon,wL,wR,wAir,wBlk;
@@ -132,13 +132,13 @@ void main(){
   if(SHUT.w>.01){ q=rc(L,vec4(4.,40.,-29.,10.)); if(inr(q)>.5){ float f=fe(q,.05)*SHUT.w; dk=mix(dk,at(aGd,zG,q),f); ne=mix(ne,at(aGn,zG,q),f); ha*=1.-f; } }
   float sn=h1(floor(P*vec2(1120.,464.))+floor(T*24.)); dk*=1.+mk.b*(sn*1.7-.85)*ENT.w;
   vec3 c=dk*wDesk+ne*wNeon+ha*wh+ai*wAir+bl*wBlk+ex;
-  if(SIL.x>.01){ q=rc(L,vec4(-64.,42.,-29.,29.)); if(q.x>0.&&q.x<1.) c=mix(c,lin(texture2D(tSil,clamp(q,.001,.999)).rgb)/SIL.y*SIL.z,SIL.x*clamp(min(q.x,1.-q.x)*22.,0.,1.)); }
+  if(SIL.x>.01){ vec3 e=lin(texture2D(tSil,P).rgb)/SIL.y; float cl_=side<.5?step(.075,mk.r)*step((mk.r-.08)/.92,SHUT.x*1.04-.02)*step(.001,SHUT.x):0.; c=mix(c,e*SIL.z,SIL.x*(1.-cl_)); }
   gl_FragColor=vec4(tone(c*EXPO),1.);
 }`;
 // Caméras : image vide + différences dues aux personnages, en lumière linéaire
 const FS_CAM=HEAD+`
-uniform sampler2D t0,t1,t2;uniform vec3 S;uniform vec2 W;uniform vec4 U;uniform float EXPO,JAM,ROLL,NV,FL;
-vec3 sc(vec2 u){vec3 b=lin(texture2D(t0,u).rgb)/S.x;vec3 c=b;if(W.x>.01)c+=(lin(texture2D(t1,u).rgb)/S.y-b)*W.x;if(W.y>.01)c+=(lin(texture2D(t2,u).rgb)/S.z-b)*W.y;return max(c,0.);}
+uniform sampler2D t0,t1,t2,tH;uniform float HK;uniform vec3 S;uniform vec2 W;uniform vec4 U;uniform float EXPO,JAM,ROLL,NV,FL;
+vec3 sc(vec2 u){vec3 b=lin(texture2D(t0,u).rgb)/S.x;vec3 c=b;if(W.x>.01)c+=(lin(texture2D(t1,u).rgb)/S.y-b)*W.x;if(W.y>.01)c+=(lin(texture2D(t2,u).rgb)/S.z-b)*W.y;c=max(c,0.);if(HK>0.){vec4 h=texture2D(tH,vec2(u.x,1.-u.y));c=mix(c,pow(h.rgb/max(h.a,.02),vec3(2.2))/HK,h.a);}return c;}
 void main(){
   vec2 s=v; s.y=fract(s.y+ROLL); float ln=floor(s.y*270.); float bd=fract(T*.11); float nb=exp(-pow((s.y-bd)*14.,2.));
   float j=(h1(vec2(ln,floor(T*30.)))-.5); float sh=sin(s.y*38.+T*5.)*.0011*(1.+JAM*7.)+j*(nb*.018+JAM*.05*step(.72,h1(vec2(floor(ln/7.),floor(T*16.)))));
@@ -177,13 +177,13 @@ void main(){
 const GLX = {
   gl:null, P:{}, tex:{}, scale:1, w:0, h:0, lost:false,
   init(){
-    const gl=cv.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'default'}); if (!gl) return false;
+    const o={alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'default'}, gl=cv.getContext('webgl2',o)||cv.getContext('webgl',o); if (!gl) return false;
     this.gl=gl; this.P={}; this.tex={}; this.w=0;
-    const b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+    const b=this.quad=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
     for (const [k,fs] of Object.entries({office:FS_OFFICE,cam:FS_CAM,spr:FS_SPR,down:FS_DOWN,post:FS_POST})) this.P[k]=this.prog(fs);
     this.black=this.mk(); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,255]));
-    this.fb={}; return true;
+    this.fb={}; try{ SB.init(); }catch(e){ console.error('3D : '+e.message); } return true;
   },
   prog(fs){
     const gl=this.gl, c=(t,s)=>{ const o=gl.createShader(t); gl.shaderSource(o,s); gl.compileShader(o); if (!gl.getShaderParameter(o,gl.COMPILE_STATUS)&&!gl.isContextLost()) throw new Error(gl.getShaderInfoLog(o)); return o; };
@@ -210,6 +210,8 @@ const GLX = {
 cv.addEventListener('webglcontextlost',e=>{ e.preventDefault(); GLX.lost=true; setPause(true); });
 cv.addEventListener('webglcontextrestored',()=>{ GLX.init(); GLX.lost=false; });
 
+/*SIL3D*/
+/*SILANIM*/
 /* ---------- 5. AUDIO ---------- */
 const AU = {
   c:null, b:{}, bus:{}, loops:{},
@@ -244,6 +246,7 @@ function entities(n){ const L=levels(n); return {
   audi:{base:L[3],pos:'plateau',spot:0,moveT:rand(6,8),int:5,atkT:0,atk0:1,fasc:0,cue:2,shown:0},
   silbon:{base:L[4],ph:'idle',d:0,t:n===2?14:rand(32,55),spot:0,cam:0,seen:0,back:0,k:-1,safe:false} }; }
 function newNight(n){
+  SB.stop();
   Object.assign(G,{state:'play',night:n,paused:false,t:0,hour:0,hourLen:G.test?CFG.testHourLen:CFG.hourLen,power:100,usage:1,doorL:false,doorR:false,vent:false,lightL:false,lightR:false,monitor:false,cam:1,camT:0,jam:{},static:.5,roll:0,noise:0,lureCD:0,out:null,js:null,
     shL:0,shR:0,shV:0,neon:1,neonT:rand(4,9),flick:0,monA:0,glitch:.6,danger:0,pulse:0,dark:1,flash:0,inv:0,shake:0,hb:1,hal:null,halT:rand(24,40),amb:rand(9,16),ghost:0,ghostT:0,ghostCD:rand(40,80),subs:[],subI:0,callT:null,callAt:G.test?1.5:3.2,hourMsg:0,fan:0,mask:false,maskA:0,maskT:0,blink:0,yawT:0,pitchT:0,wl:0,wr:0,red:'',redT:0,camPan:Math.random()*6});
   E=entities(n); AU.wake(); AU.stopLoops(); AU.hang(); AU.muffle(false); show(null); sync(true);
@@ -307,26 +310,29 @@ function whistle(){ const e=E.silbon, s=SIF[e.d]; AU.play(s[0],{v:s[1],az:e.d===
 function upSilbon(dt){
   const e=E.silbon, L=lvl(e), C=CFG.silbon; if (!L) return;
   if (e.ph==='in') return silbonIn(dt);
-  if (e.ph==='idle'){ if (G.callT<1e8||G.ghost) return; e.t-=dt; if (e.t>0) return; const c=[3,5].filter(c=>!['bobo','mira'].some(k=>camOf(k)===c)); Object.assign(e,{ph:'come',d:1,t:C.gap,back:0,seen:0,cam:c.length?pick(c):0}); whistle(); return; }
-  if (e.d===1&&e.cam&&watching(e.cam)&&(e.seen+=dt)>2.4){ G.jam[e.cam]=6; e.cam=0; AU.play('zap',{v:1,bus:'ui'}); G.glitch=1; }      // il vous a vu le regarder
+  if (e.ph==='idle'){ if (G.callT<1e8||G.ghost) return; e.t-=dt; if (e.t>0) return; const c=[3,5].filter(c=>!['bobo','mira'].some(k=>camOf(k)===c)); Object.assign(e,{ph:'come',d:1,t:C.gap,back:0,seen:0,cam:c.length?pick(c):0}); if (e.cam) SB.corridor(e.cam); whistle(); return; }
+  if (SB.on&&SB.scene==='cam'){ if (e.d===1&&e.cam) SB.direct(dt); else SB.stop(); }
+  if (e.d===1&&e.cam&&watching(e.cam)&&(e.seen+=dt)>3.4){ G.jam[e.cam]=6; e.cam=0; AU.play('zap',{v:1,bus:'ui'}); G.glitch=1; }      // il vous a vu le regarder
   e.t-=dt; if (e.t>0) return;
-  if (e.d===4) return G.mask?silbonEnter():die('silbon');
+  if (e.d===4) return silbonEnter();
   const bk=e.d>1&&!e.back&&Math.random()<C.back; if (bk) e.back=1; e.d+=bk?-1:1; e.cam=0;
   if (bk&&e.d===1&&Math.random()<.6){ whistle(); e.ph='idle'; e.t=rest(L); return; }                                             // fausse alerte
   e.t=e.d===4?Math.max(3.8,C.grace-L*.09):Math.max(4.8,C.gap-L*.06); whistle();
-  if (e.d===4){ G.ghost=0; for (const n of ['s_0','s_1','s_2','s_3','masque']) GLX.t(n); }
+  if (e.d===4){ G.ghost=0; GLX.t('masque'); for (const n of ['sk_col','sk_nor','sk_orm','d_bur']) SB.tex(n); }
 }
 const rest=L=>Math.max(24,rand(52,78)-L*1.5);
-function silbonEnter(){ const e=E.silbon; Object.assign(e,{ph:'in',t:0,k:-1,safe:false}); if (G.doorL){ G.doorL=false; AU.play('open',{v:.9,az:-55}); } G.lightL=G.lightR=false; G.blink=1;
+function silbonEnter(){ const e=E.silbon; Object.assign(e,{ph:'in',t:0,k:-1,safe:false}); if (G.monitor){ G.monitor=false; AU.muffle(G.mask); AU.play('mondn',{v:.6,bus:'ui'}); } if (G.doorL){ G.doorL=false; AU.play('open',{v:.9,az:-55}); } G.lightL=G.lightR=false; G.flick=.8;
   // les mascottes le fuient
   if (E.bobo.pos==='door'){ E.bobo.pos='coulisses'; E.bobo.spot=0; } if (E.mira.pos==='door'){ E.mira.pos='loge'; E.mira.spot=0; } if (E.rat.stage===2) E.rat.stage=0; if (E.audi.pos==='sas') E.audi.pos='plateau'; for (const k of ['bobo','mira','rat','audi']) E[k].moveT=Math.max(E[k].moveT,E[k].int+rand(1,3));
-  AU.play('steps',{v:.9,az:-50}); AU.play('bones',{v:.55,az:-45,at:.3}); G.shake=.25; }
-function silbonIn(dt){ const e=E.silbon, C=CFG.silbon; e.t+=dt; let k=0; while (k<3&&e.t>=C.steps[k+1]) k++;
-  if (k!==e.k){ e.k=k; G.blink=1; look([-26,-5,-2,-1][k]); G.pitchT=[.06,.02,-.06,-.085][k]; if (k===0) return; AU.play('n'+k,{v:1,az:[0,-12,-6,0][k],bus:'ui'}); if (k===1) AU.play('sackdrop',{v:.6,az:-12}); if (navigator.vibrate) try{ navigator.vibrate(35); }catch(x){} }
-  if (k&&e.t>C.steps[k]+.45){ const w=['','« Un. »','« Deux. »','« Trois. »'][k]; if (G.cap!==w||G.capT<=0&&e.t<C.steps[k]+.6){ G.cap=w; G.capT=1.5; } }
-  if (!e.safe&&e.t>=C.safe) e.safe=true; if (e.t>=C.gone) silbonGone(); }
-function silbonGone(){ const e=E.silbon; Object.assign(e,{ph:'idle',t:rest(lvl(e)),d:0,k:-1,safe:false}); G.pitchT=0; G.blink=1; G.flick=.9; G.glitch=.5; AU.play('lamp',{v:.8,az:0}); AU.play('sil1',{v:.5,az:30,bus:'far',at:1.6}); }
-function danger(){ if (E.silbon.ph==='in') return .9; const f=e=>clamp(1-e.atkT/e.atk0,0,1); let d=0; const {bobo:b,mira:m,rat:r,audi:a}=E;
+  SB.enter(); }
+function silbonIn(dt){ const e=E.silbon; e.t+=dt; SB.direct(dt); follow();
+  if (!G.mask&&!e.safe&&e.t>TL.peek-.15) return die('silbon');                 // il vous a vu sans masque
+  for (let i=0;i<3;i++){ const t0=TL.n[i]+TL.say; if (e.t>=t0-.5&&e.k<i+1){ e.k=i+1; AU.play('n'+(i+1),{v:1,az:0,bus:'ui'}); } if (e.t>=t0&&!e['s'+i+e.t0]){ e['s'+i+e.t0]=1; G.cap=['« Un. »','« Deux. »','« Trois. »'][i]; G.capT=1.5; if (navigator.vibrate) try{ navigator.vibrate(35); }catch(x){} } }
+  if (!e.safe&&e.t>=TL.safe) e.safe=true; if (e.t>TL.gone-1.1&&Math.random()<dt*9) G.flick=.25; if (e.t>=TL.gone) silbonGone(); }
+// le regard du joueur accompagne El Silbón, sauf s'il tourne lui-même la tête
+function follow(){ if (G.drag) return; const h=SB.W.head; if (!h) return; const x=h[3], y=h[7]+1.5, z=h[11]-1.3-.06; G.yawT=Math.atan2(x,Math.max(.2,y))*.92; G.pitchT=clamp(Math.atan2(z,Math.hypot(x,y))*.8,-.09,G.mask?.15:.095); }
+function silbonGone(){ const e=E.silbon; Object.assign(e,{ph:'idle',t:rest(lvl(e)),d:0,k:-1,safe:false,t0:(e.t0||0)+1}); SB.stop(); G.pitchT=0; G.yawT=0; G.blink=1; G.flick=.9; G.glitch=.5; AU.play('lamp',{v:.8,az:0}); AU.play('sil1',{v:.5,az:-30,bus:'far',at:1.2}); }
+function danger(){ if (E.silbon.ph==='in') return .8; const f=e=>clamp(1-e.atkT/e.atk0,0,1); let d=0; const {bobo:b,mira:m,rat:r,audi:a}=E;
   if (lvl(b)&&b.pos==='door') d=Math.max(d,.35+.65*f(b)); if (lvl(m)&&m.pos==='door') d=Math.max(d,.35+.65*f(m)); if (lvl(r)&&r.stage===2) d=Math.max(d,.5+.5*f(r)); if (lvl(a)&&a.pos==='sas') d=Math.max(d,.35+.65*f(a)); if (G.ghost) d=Math.max(d,.8); if (G.out) d=Math.max(d,G.out.ph?.95:.5); return d; }
 
 function update(dt){
@@ -377,12 +383,12 @@ function act(a,v){
   else if (a==='cam'){ if (!G.monitor||G.cam===v) return; G.cam=v; G.camT=0; G.static=.3; G.roll=.35; G.camPan=Math.random()*6; AU.play('click',{v:.7,bus:'ui'}); AU.play('zap',{v:.22,bus:'ui'}); }
   else if (a==='lure'){ if (!G.monitor||G.lureCD>0||!SPEAKER[G.cam]||G.jam[G.cam]||G.power<CFG.lure.cost) return; G.lureCD=CFG.lure.cooldown; G.power-=CFG.lure.cost; AU.play('jingle',{v:.6,az:{1:-15,2:-40,7:50}[G.cam],bus:'far'}); if (Math.random()<.5) AU.play('kids1',{v:.4,az:0,bus:'far',at:1.6}); const e=E.audi; if (lvl(e)){ const r=CAMROOM[G.cam]; if (e.pos!==r){ bump(ROOMCAM[e.pos],G.cam); e.pos=r; e.spot=pick([0,1]); } e.fasc=CFG.lure.fascinate; e.moveT=e.int; } }
   else if (a==='mask'){ const e=E.silbon; if (no||!lvl(e)||G.maskT>0) return; G.maskT=.45;
-    if (G.mask){ if (e.ph==='in'&&!e.safe) return die('silbon2'); G.mask=false; AU.play('maskoff',{v:.8,bus:'ui'}); AU.muffle(false); if (e.ph==='in') silbonGone(); }
+    if (G.mask){ if (e.ph==='in'&&!e.safe) return die('silbon2'); G.mask=false; AU.play('maskoff',{v:.8,bus:'ui'}); AU.muffle(false); }
     else { if (G.monitor) AU.play('mondn',{v:.6,bus:'ui'}); Object.assign(G,{monitor:false,lightL:false,lightR:false,mask:true}); AU.play('maskon',{v:.9,bus:'ui'}); AU.muffle(true); look(-14); } }
   else if (a==='hang'){ AU.hang(); G.callT=1e9; AU.play('pick',{v:.7,az:-17}); }
   sync(true);
 }
-function die(w){ if (G.state!=='play') return; const who=w==='power'?'bobo':w==='silbon2'?'silbon':w; if (who==='silbon') G.maskA=0; Object.assign(G,{state:'scare',js:{who,t:0,f:0},why:w,at:clock(),monitor:false,lightL:false,lightR:false,mask:false,ghost:0,red:'',hal:null}); document.body.classList.remove('playing'); AU.hang(); AU.stopLoops(); AU.muffle(false); AU.play('scr_'+who,{v:who==='rat'?.75:1,bus:'scare'}); if (navigator.vibrate) try{ navigator.vibrate([60,30,300]); }catch(e){} sync(true); }
+function die(w){ if (G.state!=='play') return; const who=w==='power'?'bobo':w==='silbon2'?'silbon':w; if (who==='silbon') SB.attack(); else SB.stop(); G.maskA=0; Object.assign(G,{state:'scare',js:{who,t:0,f:0},why:w,at:clock(),monitor:false,lightL:false,lightR:false,mask:false,ghost:0,red:'',hal:null}); document.body.classList.remove('playing'); AU.hang(); AU.stopLoops(); AU.muffle(false); AU.play('scr_'+who,{v:who==='rat'?.75:1,bus:'scare'}); if (navigator.vibrate) try{ navigator.vibrate([60,30,300]); }catch(e){} sync(true); }
 function win(){ G.state='win'; G.wt=0; AU.stopLoops(); AU.hang(); AU.play('chime',{v:.9,bus:'ui'}); AU.play('six',{v:.8,bus:'ui',at:5.2}); const n=G.night; if (n<=6&&n>store.get('best',0)) store.set('best',n); setTimeout(()=>{ if (G.state!=='win') return; $('#winTitle').textContent=n===5?'FIN DE LA SEMAINE':n===6?'FIN DE L\'ÉMISSION':'6 h 00'; $('#winTxt').textContent=n===5?"Vous avez tenu. Au vestiaire, on vous tend une enveloppe et un costume à votre taille. « À mercredi. » La nuit 6 est ouverte.":n===6?"Le public se lève. Les lumières s'éteignent. Sur la chaise, il y a votre nom.":"Les mascottes ont regagné le plateau. "+(n<5?"Demain, elles sauront où vous êtes.":""); $('#nextBtn').hidden=n>=6; show('#win'); if (n===5||n===6) G.group=1; },3400); sync(true); }
 
 /* ---------- 9. IMAGE PAR IMAGE ---------- */
@@ -396,28 +402,34 @@ function drawOffice(t,dt,to){
   const lL=(G.lightL||hL)&&!o?fl('bobo'):0, lR=(G.lightR||hR)&&!o?fl('mira'):0; G.wl=ease(G.wl,lL,lL>G.wl?34:20,dt); G.wr=ease(G.wr,lR,lR>G.wr?34:20,dt);
   const sas=lvl(E.audi)&&E.audi.pos==='sas'&&!o||(G.hal&&G.hal.k==='glass'), outP=o&&G.out.ph===1, bd=lvl(E.bobo)&&E.bobo.pos==='door', md=lvl(E.mira)&&E.mira.pos==='door';
   G.airW=ease(G.airW||0,sas?1.15*(.82+.18*Math.sin(t*31)*Math.sin(t*7.3)):0,sas?22:12,dt);
-  const f=Math.floor(t*22)%4; const mus=outP?clamp(.35+.65*Math.sin(t*9.1)*Math.sin(t*3.7),0,1):0, u=GLX, W=cv.width/cv.height; const S=E.silbon, si=S.ph==='in', sg=si?1.75*(.90+.10*Math.sin(t*17)*Math.sin(t*5.3)):0, bk=1-G.blink*G.blink; G.blink=Math.max(0,G.blink-dt*2.6);
-  const vf=W<1?52:46, sw=1+G.danger*1.6; const yaw=G.yaw+Math.sin(t*.31)*.006*sw+Math.sin(t*.83)*.002, pit=G.pitch+Math.sin(t*.53)*.0045*sw, sh=G.shake*.03;
-  u.draw('office',to,{T:t%997,ASP:W,EXPO:1.8*bk,tSil:u.t(si?'s_'+Math.max(0,S.k):''),SIL:[si?1:0,si?META['s_'+Math.max(0,S.k)].s:1,sg],V:[yaw+(Math.random()-.5)*sh,pit+(Math.random()-.5)*sh,Math.sin(t*.27)*.004*sw+(Math.random()-.5)*sh*.6,Math.tan(vf*.5*DEG)],
+  const f=Math.floor(t*22)%4; const mus=outP?clamp(.35+.65*Math.sin(t*9.1)*Math.sin(t*3.7),0,1):0, u=GLX, W=cv.width/cv.height; const si=SB.on&&SB.scene!=='cam'?SB.lit:0, wk=(.92+.08*Math.sin(t*17)*Math.sin(t*5.3))*(G.flick>0&&Math.random()<.4?.35:1), sg=1.75*wk, mx=(a,b)=>lerp(a,b,si), bk=1-G.blink*G.blink; G.blink=Math.max(0,G.blink-dt*2.6);
+  const vf=(W<1?52:46)*(G.zoom||1), sw=1+G.danger*1.6; const at=G.state==='scare'?1:0; const yaw=G.yaw+Math.sin(t*.31)*.006*sw+Math.sin(t*.83)*.002, pit=G.pitch+Math.sin(t*.53)*.0045*sw, sh=G.shake*.03;
+  const Vw=[yaw+(Math.random()-.5)*sh,pit+(Math.random()-.5)*sh,Math.sin(t*.27)*.004*sw+(Math.random()-.5)*sh*.6,Math.tan(vf*.5*DEG)]; u.draw('office',to,{T:t%997,ASP:W,EXPO:1.8*bk,tSil:u.t(si>0?'vide':''),SIL:[si,META.vide?META.vide.s:1,sg],V:Vw,
     tDesk:u.t('desk'),tNeon:u.t('neon'),tHall:u.t('hall'),tAir:u.t('air'),tBlk:u.t('blk'),tMask:u.t('mask'),tAtlas:u.t('atlas'),sDesk:META.desk.s,sNeon:META.neon.s,sHall:META.hall.s,sAir:META.air.s,sBlk:META.blk.s,
-    wDesk:o?0:si?.75*sg:1.25*low,wNeon:si?0:G.neon*.62*(hush()?.55:1),wL:G.wl*1.5*(1-G.shL*.0)+(outP?mus*.16:0),wR:G.wr*1.5,wAir:G.airW,wBlk:o?(G.out.ph===2?.10:1.5):si?2.2*sg:.18,
+    wDesk:o?0:mx(1.25*low,.75*sg),wNeon:G.neon*.62*(hush()?.55:1)*(1-si),wL:G.wl*1.5*(1-G.shL*.0)+(outP?mus*.16:0),wR:G.wr*1.5,wAir:G.airW,wBlk:o?(G.out.ph===2?.10:1.5):mx(.18,2.2*sg),
     SHUT:[G.shL,G.shR,G.shV,G.ghost?1:0],ENT:[bd||outP||hL?1:0,md||hR?1:0,lvl(E.rat)&&E.rat.stage===2&&!o?1:0,o?0:1],EYES:[outP?mus*4.5:bd&&!o?.8*(.8+.2*Math.random()):0,md&&!o&&E.mira.glint>0?1.6:0],
     aSLd:av('shLd'),aSLn:av('shLn'),aSRd:av('shRd'),aSRn:av('shRn'),aVd:av('vd'),aVn:av('vn'),aB:av('bobo'),aBe:av('boboE'),aM:av('mira'),aMe:av('miraE'),aRt:av('rat'),aGd:av('ghostd'),aGn:av('ghostn'),aFd:av('fand'+f),aFn:av('fann'+f),zD:az('shLd'),zV:az('vd'),zG:az('ghostd'),zF:az('fand0')});
+  if (SB.on&&SB.scene!=='cam'){ const L=SB.lamps(wk,at); L.expo=1.8*bk*1.75; SB.office(to,Vw,W,L); }
 }
 const CAMX={1:2.0,2:3.0,3:3.3,4:2.0,5:4.2,6:1.35,7:3.0};
 function drawCam(t,to){
-  const c=G.cam, on=['silbon','bobo','mira','rat','audi'].filter(k=>camOf(k)===c).map(k=>`c${c}_${k}${E[k].spot}`), base='c'+c, W=cv.width/cv.height, IA=16/9, z=.90;
+  const c=G.cam, on=['bobo','mira','rat','audi'].filter(k=>camOf(k)===c).map(k=>`c${c}_${k}${E[k].spot}`), base='c'+c, W=cv.width/cv.height, IA=16/9, z=.90;
   let uw=z,uh=z; if (W<IA) uw=z*W/IA; else uh=z*IA/W; const px=(1-uw)*(.5+.5*Math.sin(t*.22+G.camPan)), py=(1-uh)*.5; const sway=c===2?1+.16*Math.sin(t*1.9)*Math.sin(t*.7):1, fl=(c===3||c===1)&&Math.random()<.05?.45:c===5?.72+.28*Math.sign(Math.sin(t*2.6)):1;
-  GLX.draw('cam',to,{T:t%997,t0:GLX.t(base),t1:GLX.t(on[0]),t2:GLX.t(on[1]),S:[META[base].s,on[0]?META[on[0]].s:1,on[1]?META[on[1]].s:1],W:[on[0]?1:0,on[1]?1:0],U:[px,py,uw,uh],EXPO:CAMX[c],JAM:interf()*.62+(G.jam[c]?.5:0),ROLL:G.roll>0?G.roll*G.roll*2:0,NV:.62,FL:sway*fl});
+  let tH=null; if (camOf('silbon')===c&&SB.on&&SB.scene==='cam'&&SB.cam===c) tH=SB.camera(c,SB.camLamps(c));
+  GLX.draw('cam',to,{tH:tH||GLX.black,HK:tH?2:0,T:t%997,t0:GLX.t(base),t1:GLX.t(on[0]),t2:GLX.t(on[1]),S:[META[base].s,on[0]?META[on[0]].s:1,on[1]?META[on[1]].s:1],W:[on[0]?1:0,on[1]?1:0],U:[px,py,uw,uh],EXPO:CAMX[c],JAM:interf()*.62+(G.jam[c]?.5:0),ROLL:G.roll>0?G.roll*G.roll*2:0,NV:.62,FL:sway*fl});
 }
 function sprite(n,to,bg,o){ const W=cv.width/cv.height, IA=(IMG[n]&&IMG[n].im.width||16)/(IMG[n]&&IMG[n].im.height||9); let uw=1,uh=1; if (o.fit==='h'){ uw=W/IA; } else if (W<IA) uw=W/IA; else uh=IA/W; const z=1/(o.z||1); GLX.draw('spr',to,{T:performance.now()/1000%997,t0:GLX.t(n),tBg:bg||GLX.black,S:META[n].s,EXPO:o.e||1.4,BG:o.bg||0,BLUR:o.blur||0,TINT:o.tint||0,U:[.5+(o.x||0),.5+(o.y||0),uw*z,uh*z],X:[o.sx||0,o.sy||0,o.r||0]}); }
 function drawMask(t){ // l'intérieur du masque, par-dessus la scène
   const W=cv.width/cv.height, IA=16/9, p=W<1, z=p?1.75:1, a=1-Math.pow(1-G.maskA,3), br=Math.sin(t*2.79); let uw=1,uh=1; if (p) uh=IA/W; else if (W<IA) uw=W/IA; else uh=IA/W; uw/=z; uh/=z;
   GLX.draw('spr','b',{T:t%997,t0:GLX.t('masque'),tBg:GLX.fb.a.t,S:META.masque.s,EXPO:.9+.25*(E.silbon.ph==='in'?1:0),RAW:1,FILL:G.maskA>.97?1:0,BG:0,BLUR:0,TINT:0,U:[.5+(p?.0:0),.5,uw,uh],X:[(G.yawT-G.yaw)*.12,-(1-a)*1.15*uh+br*.006,(G.yawT-G.yaw)*.10+br*.003]}); }
+// El Silbón attaque : plus d'images, il vous fonce dessus en direct
+function lunge(t,dt,fx){ const j=G.js, T=j.t, s=OPT.calm?.4:1, on=T>SB.rush*.8; SB.direct(dt); follow(); G.yaw=ease(G.yaw,G.yawT,14,dt); G.pitch=ease(G.pitch,G.pitchT,12,dt); G.shake=on?.9*s:.25; if (Math.random()<.10) G.flick=.12; drawOffice(t,dt,'a');
+  Object.assign(fx,{ABR:on?1.2+Math.random()*1.3:.9,GRAIN:.12,WARP:on&&Math.random()<.18*s?.5:.02,VIG:1.0,BLOOM:.45,FLASH:on&&Math.random()<.08*s?.35:0,INV:!OPT.calm&&T>SB.rush&&T<SB.rush+.035?1:0}); post('a',t,fx);
+  if (T>SB.rush+1.45){ SB.stop(); G.state='over'; G.ot=0; AU.play('dead',{v:.8,bus:'ui'}); setTimeout(over,1500); } }
 function render(t,dt){
   if (GLX.lost||G.state==='intro') return; GLX.size(); const u=GLX, fx={ABR:.9,GRAIN:.075,WARP:0,VIG:1.15,PULSE:0,DARK:0,FLASH:0,INV:0,BLOOM:.55,CRT:0,DESAT:0};
   if (G.state==='load'||G.state==='menu'){ const p=(t*1000|0)%9700, tw=p>9450?3:p>5200&&p<5330?1:p>7300&&p<7380?2:0, W=cv.width/cv.height; sprite('t_'+tw,'a',null,{e:1.5*(Math.random()<.04?.5:1),x:W>1.2?-.02:.03,y:0,z:1.02+.02*Math.sin(t*.3),fit:W<1.2?'h':'',sx:tw?(Math.random()-.5)*.02:0}); fx.WARP=tw?.7:.02; fx.GRAIN=.13; fx.CRT=.8; fx.ABR=tw?3:1.1; fx.DARK=G.state==='load'?.45:0; G.glitch=0; }
-  else if (G.state==='scare'){ const j=G.js; j.t+=dt; const T=j.t, fr=T<.30?Math.floor(T/.05):6+(Math.floor((T-.30)/.055)%5); drawOffice(t,dt,'b'); const s=OPT.calm?.4:1; sprite(`j_${j.who}${Math.min(10,fr)}`,'a',u.fb.b.t,{e:1.15,bg:Math.max(.10,.7-T*3),z:T<.30?1.0:1.06+.07*Math.sin(T*50)*s,sx:(Math.random()-.5)*.05*s*Math.min(1,T*5),sy:(Math.random()-.5)*.05*s*Math.min(1,T*5),r:(Math.random()-.5)*.10*s*Math.min(1,T*4),blur:T<.34?.07:.018,tint:Math.random()<.16?.6:.0,fit:cv.width<cv.height?'h':''});
+  else if (G.state==='scare'){ const j=G.js; j.t+=dt; if (j.who==='silbon') return lunge(t,dt,fx); const T=j.t, fr=T<.30?Math.floor(T/.05):6+(Math.floor((T-.30)/.055)%5); drawOffice(t,dt,'b'); const s=OPT.calm?.4:1; sprite(`j_${j.who}${Math.min(10,fr)}`,'a',u.fb.b.t,{e:1.15,bg:Math.max(.10,.7-T*3),z:T<.30?1.0:1.06+.07*Math.sin(T*50)*s,sx:(Math.random()-.5)*.05*s*Math.min(1,T*5),sy:(Math.random()-.5)*.05*s*Math.min(1,T*5),r:(Math.random()-.5)*.10*s*Math.min(1,T*4),blur:T<.34?.07:.018,tint:Math.random()<.16?.6:.0,fit:cv.width<cv.height?'h':''});
     Object.assign(fx,{ABR:1.1+Math.random()*1.3,GRAIN:.13,WARP:Math.random()<.22*s?.5:.03,VIG:.9,BLOOM:.3,FLASH:Math.random()<.10*s?.4:0,INV:!OPT.calm&&(T<.035||(T>.42&&T<.455))?1:0}); if (T>1.75){ G.state='over'; G.ot=0; AU.play('dead',{v:.8,bus:'ui'}); setTimeout(over,1500); } }
   else if (G.state==='over'){ G.ot+=dt; sprite('t_group','a',null,{e:1.5*clamp((G.ot-1.2)*.8,0,1)*(Math.random()<.05?.4:1),z:1.05+G.ot*.004,fit:cv.width<cv.height?'h':''}); Object.assign(fx,{ABR:1.6,GRAIN:.18,WARP:G.ot<1.2?1:.04,CRT:1,DARK:G.ot<.9?.75:0,VIG:1.5,DESAT:.35}); }
   else if (G.state==='win'){ G.wt+=dt; if (G.group) sprite('t_group','a',null,{e:1.6,z:1.08}); else { drawOffice(t,dt,'a'); } Object.assign(fx,{DARK:G.group?0:clamp(1-G.wt*.6,.86,1),CRT:.6,GRAIN:.12}); }
@@ -489,7 +501,7 @@ document.addEventListener('keydown',e=>{ if (e.repeat) return; const k=e.key.toL
 document.addEventListener('keyup',e=>{ const k=e.key.toLowerCase(); if (KEYS[k]) act(KEYS[k],false); });
 
 /* ---------- 11. BOUCLE ---------- */
-let last=0, acc=0, cnt=0, slow=0; window.__HA={G,get E(){return E},AU,GLX,LOAD,act,update,newNight,die,win,hallu,face,look,menu,start,CFG,silbonEnter};
+let last=0, acc=0, cnt=0, slow=0; window.__HA={G,get E(){return E},AU,GLX,LOAD,act,update,newNight,die,win,hallu,face,look,menu,start,CFG,silbonEnter,SB,TL,render};
 function frame(now){
   requestAnimationFrame(frame); const dt=Math.min(.1,Math.max(0,(now-last)/1000)); last=now;
   if (G.state==='load'){ const p=LOAD.done/LOAD.total; $('#startBtn').textContent=LOAD.ready?'Prendre son poste':`Rembobinage… ${Math.round(p*100)} %`; $('#startBtn').disabled=!LOAD.ready; if (LOAD.ready) G.state='menu'; if (!IMG.t_0||!IMG.t_0.ok) return; }

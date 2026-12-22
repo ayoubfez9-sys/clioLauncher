@@ -29,13 +29,17 @@ for n in P:
     k=n.rstrip('0123') if n.startswith('fan') else n; g=[q for q in P if (q.rstrip('0123') if q.startswith('fan') else q)==k]; s=1/max(.02,np.percentile(np.stack([P[q].max(-1) for q in g]),99.8 if n not in('boboE','miraE') else 99.98)); sc[n]=float(s); x,y=pos[n]; h_,w_=P[n].shape[:2]; A[y:y+h_,x:x+w_]=np.clip(P[n]*s,0,1)
     rects[n]=[x/AW,y/AH,w_/AW,h_/AH,*R[n],float(s)]
 b,_=enc(A,90,scale=1.0); T+=add('atlas',b,r=rects); print('atlas',AW,AH,len(b)//1024,'Ko')
-for f in sorted(glob.glob(f'/home/claude/b3d/{D}/c*.npy')): n=os.path.basename(f)[:-4]; b,s=enc(L(n),86,99.6); T+=add(n,b,s=s)
-for f in sorted(glob.glob(f'/home/claude/b3d/{D}/[jt]_*.npy')): n=os.path.basename(f)[:-4]; b,s=enc(L(n),84 if n[0]=='j' else 90,99.6); T+=add(n,b,s=s)
-for i in range(4): b,s=enc(L(f'o_sil{i}'),90,99.7); T+=add(f's_{i}',b,s=s)
+for f in sorted(glob.glob(f'/home/claude/b3d/{D}/c*.npy')):
+    if 'silbon' in f: continue
+    n=os.path.basename(f)[:-4]; b,s=enc(L(n),86,99.6); T+=add(n,b,s=s)
+for f in sorted(glob.glob(f'/home/claude/b3d/{D}/[jt]_*.npy')):
+    if 'silbon' in f: continue
+    n=os.path.basename(f)[:-4]; b,s=enc(L(n),84 if n[0]=='j' else 90,99.6); T+=add(n,b,s=s)
+b,s=enc(L('o_vide'),88,99.7); T+=add('vide',b,s=s)
 b,s=enc(L('mask'),84,99.6); T+=add('masque',b,s=s)
 print('images',T//1024,'Ko',len(out['img']))
 S='/home/claude/snd/out/'; TS=0
 for f in sorted(glob.glob(S+'*.wav')):
     n=os.path.basename(f)[:-4]; br='48k' if n.startswith('call') else '96k' if n.startswith('scr') else '72k'; subprocess.run(['ffmpeg','-y','-loglevel','error','-i',f,'-ac','1','-b:a',br,'-write_xing','0','/tmp/x.mp3'],check=True); b=open('/tmp/x.mp3','rb').read(); TS+=len(b); out['snd'][n]=base64.b64encode(b).decode()
 out['calls']=json.load(open(S+'calls.json')); print('sons',TS//1024,'Ko',len(out['snd']))
-json.dump(out,open(f'assets_{D}.json','w')); print('total json',os.path.getsize(f'assets_{D}.json')//1024,'Ko')
+t3=json.load(open('assets3d.json')); out['img'].update(t3['img']); out['meta'].update(t3['meta']); out['geo']=t3['geo']; json.dump(out,open(f'assets_{D}.json','w')); print('total json',os.path.getsize(f'assets_{D}.json')//1024,'Ko')
