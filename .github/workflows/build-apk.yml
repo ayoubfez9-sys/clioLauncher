@@ -37,7 +37,8 @@ jobs:
           target_commitish: hors-antenne
           name: Hors Antenne (APK) — build ${{ github.run_number }}
           body: |
-            APK Android de Hors Antenne 4 : images de synthèse, voix françaises, El Silbón animé en 3D.
+            APK Android de Hors Antenne 5 : quatre nouveaux monstres animés en 3D, voix anglaises sous-titrées en français.
+            S'installe par-dessus la version 4.
             Si une version 3.x est installée, désinstallez-la d'abord.
             Téléchargez HorsAntenne.apk sur le téléphone, puis ouvrez-le pour l'installer
             (autorisez l'installation depuis cette source si Android le demande).

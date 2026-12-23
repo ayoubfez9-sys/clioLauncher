@@ -55,12 +55,12 @@ def cam2():
         c=[(.20,.02,.03),(.02,.05,.16),(.24,.16,.03),(.03,.03,.035),(.10,.05,.12),(.03,.10,.06)][i%6]; ph=r.random()*6; L=r.uniform(.85,1.2); g=empty('co',(-2.0+.225*i,1.55,1.72),None,(0,0,r.uniform(-.25,.25))); m_=m_plain('co%d'%i,c,.85,scale=10,var=.6,bump=.5)
         sdf_obj('cos',lambda P:np.maximum(S.box(P,(0,0,-L/2),(.050+.018*np.sin(P[:,2]*9+ph),.20+.05*np.clip(-P[:,2],0,1)+.012*np.sin(P[:,2]*22+ph),L/2),.03)+np.sin(P[:,1]*42+P[:,2]*3+ph)*.010,-9.+0*P[:,0]) if False else np.maximum(np.abs(P[:,0])-(.045+.016*np.sin(P[:,1]*34+P[:,2]*2+ph)),np.maximum(np.abs(P[:,1])-(.19+.06*np.clip(-P[:,2],0,1)-.10*np.clip(1+P[:,2]*7,0,1)),np.abs(P[:,2]+L/2)-L/2+.01*np.sin(P[:,1]*20+ph))),(-.10,-.33,-L-.05),(.10,.33,.04),.014,m_,g,smooth=6); tube('ho',[(0,0,-.01),(0,0,.03),(0,.02,.06),(0,.02,.085)],.004,M.met,g,res=1)
     # étagère de têtes de rechange (Bobo sans yeux)
-    box('sh',(1.45,2.16,1.52),(2.0,.42,.035),M.wood,None,.004); [box('eq',(x,2.2,1.38),(.03,.3,.25),M.met,None,.003) for x in (.65,1.45,2.25)]; b=build_bobo(.35,False); hd=b['head']; keep=set(tree(hd))
+    box('sh',(1.45,2.16,1.52),(2.0,.42,.035),M.wood,None,.004); [box('eq',(x,2.2,1.38),(.03,.3,.25),M.met,None,.003) for x in (.65,1.45,2.25)]; import nouveaux; b=nouveaux.build_cerf(); hd=b['head']; keep=set(tree(hd))
     M4=[]
     for i,(x,rz,tl) in enumerate(((.78,.35,.0),(1.42,-.1,.12),(2.08,-.45,-.06))):
-        g=empty('hh',(x,2.10,1.70),None,(.06,tl,rz)); mp={hd:g}
+        g=empty('hh',(x,2.06,1.66),None,(.30,tl,rz)); g.scale=(.56,)*3; mp={hd:g}
         for ob in [q for q in tree(hd) if q is not hd]:
-            if ob.name.startswith(('eyeL','el','er','eyeR','elc','ew','deep','erg')) and not ob.name.startswith(('ear','elR','elL')): 
+            if ob.name.startswith(('eyeL','eyeR')): 
                 continue
             n=ob.copy(); par=ob.parent; n.parent=mp.get(par,g); n.matrix_local=ob.matrix_local; bpy.context.scene.collection.objects.link(n); mp[ob]=n
     for ob in tree(b['root']): bpy.data.objects.remove(ob,do_unlink=True)
@@ -128,6 +128,7 @@ def cam6():
     area('bk',(0,7.7,.5),(0,0,.45),.9,150,(.70,.85,1)); area('gr',(.2,2.9,.97),(.2,2.9,0),.35,7,(1,.78,.48)); area('gr2',(-.2,.9,.97),(-.1,1.1,0),.3,2.2,(1,.78,.48)); area('fr',(0,-.9,.8),(0,2,.4),.3,1.5,(.6,.75,1)); r=random.Random(6)
     for i in range(6): x=-.52+.05*i; cable([(x,-1,.03),(x+.05*math.sin(i),1.5,.03),(x+.10,3.6,.03),(x-.02,6.2,.03)],.014-.001*i,[M.rub,m_plain('cr%d'%i,(.25,.02,.02),.4,bump=0),M.rub][i%3])
     for i in range(26): sphere('db',(r.uniform(-.5,.5),r.uniform(.2,5),.012),r.uniform(.006,.022),M.crate,None,8)
+    ew=N('eau'); ew.bsdf(Roughness=.045,Coat_Weight=1.); ew.b.inputs['Base Color'].default_value=(.004,.0045,.004,1); ew.bump(ew.math('ADD',ew.noise(3.4,4,.5,.4),ew.math('MULTIPLY',ew.noise(11,4,.5,.3),.35)),.32,.05); plane('eau',(0,3.4,.165),1.25,9.6,ew.m,None,(0,0,0))
     ircam((.12,-.62,.66),(-.02,3,.40),20,1.6)
     return {'rat':[((.02,4.3,-.02),6,'stand',{'chest':(14,0,0)}),((-.06,2.35,-.02),8,'crawl',{'head':(-10,0,0)}),((.0,.78,-.20),4,'crawl',{'head':(-6,-14,0),'neck':(-6,0,0)})]}
 def cam7():

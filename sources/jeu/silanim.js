@@ -1,14 +1,19 @@
 /* ---- mise en scène ---- */
 const DO=[0,.20], SACK=[.50,.02];          // où il s'arrête, où il pose le sac (repère du corps)
 const TL={peek:1.45,sack:4.75,n:[5.35,7.35,9.35],say:1.5,safe:11.45,bye:12.6,gone:15.9};   // secondes depuis son arrivée
+const SB=new Corps('sk',{noFront:true,hz0:1.12,eyes:[{j:'head',p:[-.0353,-.0838,.075],r:.052,c:[1,.93,.74]},{j:'head',p:[.0353,-.0838,.075],r:.052,c:[1,.93,.74]}],hair:{p:[.66,.30,.10,0],w:[.0011,1],c0:[.022,.020,.018],c1:[.085,.078,.070],s:[.045,26]}});
 Object.assign(SB,{
-  begin(scene){ this.reset(); this.on=true; this.scene=scene; this.q=0; this.walk=null; this.gait=null; this.tgt=null; this.jit=null; this.lit=0; this.fl={}; this.attackT=0; },
+  extra(W,loc,r){    // sac : sur le dos (0) ou au sol (1)
+    const bk=mm(W.chest,mrot(.16,-.24,.3,[.10,.33,-.02])); this.backM=bk; if (this.sackK<=0||!this.sackG) W.sack=bk; else { const g=this.sackG, k=this.sackK, a=sm5(k), m=mblend(bk,g,a), out=md(r,[.42*Math.sin(Math.PI*k),.12*Math.sin(Math.PI*k),.10*Math.sin(Math.PI*k)]); m[3]+=out[0]; m[7]+=out[1]; m[11]+=out[2]; W.sack=m; } },
+  extra2(W){    // os tenus
+    const inR=mm(W.haR,mrot(0,Math.PI/2-.15,.1,[0,-.036,-.105])), inL=i=>mm(W.haL,mrot(.25*(i-1),Math.PI/2+.10-.26*(i-1),-.1+.1*i,[.01*(i-1),-.034-.024*i,-.10-.012*i])); const at=(w,i)=>w==='L'?inL(i):w==='R'?inR:mm(W.sack,mrot(.25,Math.PI/2-.35,.5*i,[.03*(i-1),0,.46])); this.boneM=this.bones.map(b=>mblend(at(b.from,b.i),at(b.to,b.i),sm5(b.k))); },
+  begin(scene){ this.reset(); this.view=scene==='cam'?'cam':'office'; this.on=true; this.scene=scene; this.q=0; this.walk=null; this.gait=null; this.tgt=null; this.jit=null; this.lit=0; this.fl={}; this.attackT=0; },
   stop(){ this.on=false; this.scene=''; this.walk=null; },
   once(k){ if (this.fl[k]) return false; return this.fl[k]=true; },
   carry(){ // il tient le sac sur l'épaule, l'autre bras pend
     const sw=this.swing('L'); this.pose({HR:[[.15,-.06,1.70+this.s.hz.v-1.12],[-.1,1,.15],[0,-.2,-1],[.7,-.3,-.7]],cR:46,HL:[[-.33,-.12+sw,.66+this.s.hz.v-1.08],[.05,-.25,-1],[.55,-.8,.1],[-.5,.8,.1]],cL:18}); },
   // il passe la tête, marche jusqu'à vous
-  enter(){ this.begin('in'); Object.assign(this.R,{x:-2.86,y:2.15,h:0}); this.F={L:{p:[-2.98,2.25,0],h:-.1,a:0},R:{p:[-2.74,2.0,0],h:.1,a:0}}; this.pose({hz:1.06,hips:[10,0,0],chest:[22,0,0],neck:[14,0,0],jaw:4,rol:-16}); this.carry(); this.solve(0); this.in_(0,0); this.fl={}; this.snap(); this.solve(0); },
+  enter(){ this.begin('in'); Object.assign(this.R,{x:-2.86,y:2.15,h:0,z:0}); this.F={L:{p:[-2.98,2.25,0],h:-.1,a:0},R:{p:[-2.74,2.0,0],h:.1,a:0}}; this.pose({hz:1.06,hips:[10,0,0],chest:[22,0,0],neck:[14,0,0],jaw:4,rol:-16}); this.carry(); this.solve(0); this.in_(0,0); this.fl={}; this.snap(); this.solve(0); },
   direct(dt){ if (!this.on) return; this.q+=dt; const q=this.q, s=this.s, R=this.R; this[this.scene+'_'](q,dt); this.step(dt); },
   in_(q,dt){ const s=this.s, R=this.R; this.lit=Math.min(1,this.lit+dt*1.6);
     if (q<TL.peek){ // les doigts sur le chambranle, puis la tête
@@ -42,7 +47,7 @@ Object.assign(SB,{
     this.pose({hz:lerp(.94,.83,b)+n(3,60)*.012*sh,hips:[lerp(16,22,b),n(2,47)*3*sh,n(5,51)*4*sh],chest:[lerp(24,37,b)+n(7,66)*3*sh+Math.min(5,p*4),n(8,44)*4*sh,n(6,57)*5*sh],neck:[lerp(8,12,b),0,0],jaw:lerp(20,64,sst(.05,T*.9,q))+n(9,90)*4*sh,rol:n(3,38)*13*sh+Math.sin(p*3)*10,
       HL:[[lerp(-.42,-.36,b),lerp(-.72,-.98,b),lerp(1.55,1.36,b)+n(2,62)*.02*sh],[.12,-.55,.85],[.25,-1,-.35],[-.9,.3,-.5]],HR:[[lerp(.42,.36,b),lerp(-.66,-.96,b),lerp(1.45,1.40,b)+n(6,58)*.02*sh],[-.12,-.55,.85],[-.25,-1,-.35],[.9,.3,-.5]],cL:lerp(6,24,sst(T,T+.25,q)),cR:lerp(6,24,sst(T,T+.25,q))}); this.H.L.spread=this.H.R.spread=11; s.fx.a[1].d-=dt*60*(1-b); },
   // sur les caméras 3 et 5 : il remonte le couloir, et s'arrête quand il se sent filmé
-  corridor(n){ this.begin('cam'); this.cam=n; const x=n===3?.04:.02, y=n===3?7.4:5.0, L=n===3?4.6:2.7; Object.assign(this.R,{x,y,h:0}); this.F={L:null,R:null}; const q=META['d_c'+n].cam; this.tgt=[q[3],q[7],q[11]]; this.look=0; this.lit=1; this.startWalk([[x,y],[x+.10,y-L*.35],[x-.08,y-L*.7],[x,y-L]],{n:n===3?8:6,dur:.70,first:'R',onStep:sd=>{}}); this.pose({hz:1.10,hips:[8,0,0],chest:[27,0,0],neck:[20,0,0],jaw:4,rol:0}); this.carry(); this.solve(0); this.snap(); this.solve(0); },
+  corridor(n){ this.begin('cam'); this.cam=n; const x=n===3?.04:.02, y=n===3?7.4:5.0, L=n===3?4.6:2.7; Object.assign(this.R,{x,y,h:0}); this.F={L:null,R:null}; const q=CAMS3[n].m; this.tgt=[q[3],q[7],q[11]]; this.look=0; this.lit=1; this.startWalk([[x,y],[x+.10,y-L*.35],[x-.08,y-L*.7],[x,y-L]],{n:n===3?8:6,dur:.70,first:'R',onStep:sd=>{}}); this.pose({hz:1.10,hips:[8,0,0],chest:[27,0,0],neck:[20,0,0],jaw:4,rol:0}); this.carry(); this.solve(0); this.snap(); this.solve(0); },
   cam_(q,dt){ const s=this.s, e=E&&E.silbon, seen=e?e.seen:0; if (seen>.9){ if (this.once('stop')) this.hw=15; this.look=Math.min(1,this.look+dt*6); if (this.walk&&this.walk.t/.70%1<.12) this.walk=null; this.pose({hz:1.12,hips:[4,0,0],chest:[16,0,0],neck:[10,0,0],rol:24*sst(1.2,1.9,seen),jaw:6+16*sst(1.6,2.2,seen)}); } else this.pose({hz:1.09,hips:[9,0,0],chest:[27,0,0],neck:[20,0,0],rol:8*Math.sin(q*1.3),jaw:4}); if (this.walk) this.doWalk(dt); this.carry(); },
   foot(sd){ this.snd(sd==='L'?'pas1':'pas2',.75,Math.atan2(this.R.x,this.R.y+1.5)/DG); if (this.R.x>-1.2) G.shake=Math.max(G.shake,.10); },
   snd(k,v,az){ if (AU.play) AU.play(k,{v,az,bus:'scare'}); },
@@ -50,7 +55,7 @@ Object.assign(SB,{
   lamps(fl,at){ const a=this.lit, k=fl; return {l:[
       {k:'area',p:[-2.35,.30,2.25],to:[0,.2,1.1],w:36*a*k,c3:[.42,.58,1]},{k:'area',p:[1.45,1.45,2.4],to:[-.2,.3,1.6],w:24*a*k,c3:[1,.62,.32]},{k:'area',p:[.15,-1.38,.50],to:[-.1,.2,1.6],w:4.2*a*k+at*2.6,c3:at?[1,.84,.74]:[.80,.88,1]},
       {k:'area',p:[-3.15,1.7,2.1],to:[-1.6,.2,.9],w:26*k,c3:[.35,.5,1]},{k:'pt',p:[1.05,.95,.95],w:5*k,c3:[1,.70,.40]},{k:'pt',p:[-1.05,.98,1.15],w:4.5*k,c3:[.55,.68,1]},{k:'pt',p:[0,.90,1.05],w:2.2*k,c3:[.35,1,.5]},{k:'area',p:[.9,-1.2,2.3],to:[0,.1,1.3],w:3+at*4,c3:at?[1,.45,.34]:[.6,.7,1]}],
-    amb:[.011*k,.014*k,.021*k],amg:[.007*k,.006*k,.005*k],expo:0,rim:.35,ek:1,k0:[.62*a,.56*a,.42*a],k1:[.30*a,.26*a,.20*a],sh:a}; },
-  camLamps(n){ return n===3?{l:[{k:'spot',c:.30,p:[.47,-1.3,2.45],to:[-.05,3.6,.98],w:26,c3:[.80,.92,1]},{k:'area',p:[0,4.4,2.54],to:[0,4.5,0],w:95,c3:[.86,1,.90]},{k:'area',p:[0,8.9,2.54],to:[0,8.8,0],w:26,c3:[.86,1,.90]},{k:'pt',p:[0,10.4,2.2],w:14,c3:[.1,1,.35]}],amb:[.022,.028,.022],amg:[.010,.011,.009],expo:2,rim:.6,ek:1}
-    :{l:[{k:'spot',c:.30,p:[-.37,-1.3,2.45],to:[.05,3.6,.98],w:28,c3:[.80,.92,1]},{k:'pt',p:[-.80,3.9,2.24],w:70,c3:[1,.05,.02]},{k:'pt',p:[0,10.2,2.15],w:34,c3:[.1,1,.35]}],amb:[.020,.022,.030],amg:[.010,.009,.010],expo:2,rim:.6,ek:1}; },
+    amb:[.011*k,.014*k,.021*k],amg:[.007*k,.006*k,.005*k],expo:0,rim:.35,ek:1,sk:[.58*a,.28*a,.50*a]}; },
+  camLamps(n){ return n===3?{l:[{k:'spot',c:.30,p:[.47,-1.3,2.45],to:[-.05,3.6,.98],w:26,c3:[.80,.92,1]},{k:'area',p:[0,4.4,2.54],to:[0,4.5,0],w:95,c3:[.86,1,.90]},{k:'area',p:[0,8.9,2.54],to:[0,8.8,0],w:26,c3:[.86,1,.90]},{k:'pt',p:[0,10.4,2.2],w:14,c3:[.1,1,.35]}],amb:[.022,.028,.022],amg:[.010,.011,.009],expo:2,rim:.6,ek:1,sk:[.45,.55,.5]}
+    :{l:[{k:'spot',c:.30,p:[-.37,-1.3,2.45],to:[.05,3.6,.98],w:28,c3:[.80,.92,1]},{k:'pt',p:[-.80,3.9,2.24],w:70,c3:[1,.05,.02]},{k:'pt',p:[0,10.2,2.15],w:34,c3:[.1,1,.35]}],amb:[.020,.022,.030],amg:[.010,.009,.010],expo:2,rim:.6,ek:1,sk:[.5,.4,.5]}; },
 });

@@ -12,11 +12,11 @@ def enc(a,q=78,pct=99.7,scale=None,floor=.02):
 def add(n,data,**m): out['img'][n]=base64.b64encode(data).decode(); out['meta'][n]=m; return len(data)
 T=0
 d=L('o_desk'); H,W=d.shape[:2]
-for n in ('desk','neon','air','blk'): b,s=enc(L('o_'+n),90 if n!='blk' else 84); T+=add(n,b,s=s)
+for n in ('desk','neon','air','blk'): b,s=enc(L('o_'+n+('2' if n=='air' and os.path.exists(f'/home/claude/b3d/{D}/o_air2.npy') else '')),90 if n!='blk' else 84); T+=add(n,b,s=s)
 hl,hr=L('o_hallL'),L('o_hallR'); h=np.zeros_like(d); h[:,:hl.shape[1]]=hl; h[:,W-hr.shape[1]:]=hr; b,s=enc(h,88); T+=add('hall',b,s=s)
 m=np.clip(L('o_mask'),0,1); io_=io.BytesIO(); Image.fromarray((m*255+.5).astype(np.uint8)).save(io_,'WEBP',lossless=True); T+=add('mask',io_.getvalue())
 # atlas des découpes ; rect source en degrés (lon0,lon1,lat0,lat1)
-R=dict(shLd=(-61,-35,-29,29),shLn=(-61,-35,-29,29),bobo=(-61,-35,-29,29),boboE=(-61,-35,-29,29),shRd=(35,61,-29,29),shRn=(35,61,-29,29),mira=(35,61,-29,29),miraE=(35,61,-29,29),vd=(16,34,6,21),vn=(16,34,6,21),rat=(16,34,6,21),ghostd=(4,40,-29,10),ghostn=(4,40,-29,10),**{f'fan{l}{i}':(-30,-18,-11,3) for l in 'dn' for i in range(4)})
+R=dict(shLd=(-61,-35,-29,29),shLn=(-61,-35,-29,29),shRd=(35,61,-29,29),shRn=(35,61,-29,29),vd=(16,34,6,21),vn=(16,34,6,21),ghostd=(4,40,-29,10),ghostn=(4,40,-29,10),**{f'fan{l}{i}':(-30,-18,-11,3) for l in 'dn' for i in range(4)})
 P={n:L('o_'+n)[...,:3] for n in R}; pad=4; x=y=rowh=0; AW=max(1024,int(8*P['shLd'].shape[1]*.64)); pos={}
 for n in sorted(P,key=lambda n:-P[n].shape[0]):
     h_,w_=P[n].shape[:2]
@@ -30,16 +30,16 @@ for n in P:
     rects[n]=[x/AW,y/AH,w_/AW,h_/AH,*R[n],float(s)]
 b,_=enc(A,90,scale=1.0); T+=add('atlas',b,r=rects); print('atlas',AW,AH,len(b)//1024,'Ko')
 for f in sorted(glob.glob(f'/home/claude/b3d/{D}/c*.npy')):
-    if 'silbon' in f: continue
+    if '_' in os.path.basename(f): continue
     n=os.path.basename(f)[:-4]; b,s=enc(L(n),86,99.6); T+=add(n,b,s=s)
 for f in sorted(glob.glob(f'/home/claude/b3d/{D}/[jt]_*.npy')):
-    if 'silbon' in f: continue
+    if 'silbon' in f or (os.path.basename(f)[0]=='j' and not f.endswith('8.npy')): continue
     n=os.path.basename(f)[:-4]; b,s=enc(L(n),84 if n[0]=='j' else 90,99.6); T+=add(n,b,s=s)
 b,s=enc(L('o_vide'),88,99.7); T+=add('vide',b,s=s)
 b,s=enc(L('mask'),84,99.6); T+=add('masque',b,s=s)
 print('images',T//1024,'Ko',len(out['img']))
 S='/home/claude/snd/out/'; TS=0
 for f in sorted(glob.glob(S+'*.wav')):
-    n=os.path.basename(f)[:-4]; br='48k' if n.startswith('call') else '96k' if n.startswith('scr') else '72k'; subprocess.run(['ffmpeg','-y','-loglevel','error','-i',f,'-ac','1','-b:a',br,'-write_xing','0','/tmp/x.mp3'],check=True); b=open('/tmp/x.mp3','rb').read(); TS+=len(b); out['snd'][n]=base64.b64encode(b).decode()
-out['calls']=json.load(open(S+'calls.json')); print('sons',TS//1024,'Ko',len(out['snd']))
+    n=os.path.basename(f)[:-4]; br='48k' if n.startswith('call') else '96k' if n.startswith('scr') else '64k'; subprocess.run(['ffmpeg','-y','-loglevel','error','-i',f,'-ac','1','-b:a',br,'-write_xing','0','/tmp/x.mp3'],check=True); b=open('/tmp/x.mp3','rb').read(); TS+=len(b); out['snd'][n]=base64.b64encode(b).decode()
+out['calls']=json.load(open(S+'calls.json')); out['sous']=json.load(open(S+'sous.json')); print('sons',TS//1024,'Ko',len(out['snd']))
 t3=json.load(open('assets3d.json')); out['img'].update(t3['img']); out['meta'].update(t3['meta']); out['geo']=t3['geo']; json.dump(out,open(f'assets_{D}.json','w')); print('total json',os.path.getsize(f'assets_{D}.json')//1024,'Ko')
